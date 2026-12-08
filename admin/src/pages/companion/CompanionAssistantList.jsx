@@ -232,7 +232,10 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
     groupGroupId: initial.groupGroupId || '',
     wecomGroupIds: initial.wecomGroupIds || '',
     pushWxMessage: !!initial.pushWxMessage,
-    riskLevels: [...(initial.riskLevels || [])],
+    // 已启用推送但历史数据未记录等级时，同样按默认值补「高风险」
+    riskLevels: (initial.riskLevels || []).length
+      ? [...initial.riskLevels]
+      : (initial.pushWxMessage ? ['高风险'] : []),
   } : {
     name: '',
     appCode: genAppCode(existingCodes),
@@ -380,28 +383,30 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
 
         {/* 质检结果推送：选择质检方案后展示（是否推送企微消息 + 可多选的风险等级） */}
         {form.qcSchemeId && (
-          <FieldRow label="质检结果推送" hint="开启推送后可选择需推送的风险等级">
+          <FieldRow label="质检结果推送" hint="开启推送后可选需推送的风险等级，默认选中高风险">
             <div style={{ border: '1px solid #F2F4F7', borderRadius: 8, padding: '12px 16px', background: '#FCFCFD' }}>
+              {/* 是否推送企微消息 + 风险等级：同一行展示 */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Toggle
                   checked={!!form.pushWxMessage}
                   onChange={(v) => setForm((f) => ({
                     ...f,
                     pushWxMessage: v,
-                    riskLevels: v ? f.riskLevels : [],
+                    // 启用推送时默认选中「高风险」；关闭时清空已选等级
+                    riskLevels: v ? (f.riskLevels.length ? f.riskLevels : ['高风险']) : [],
                   }))}
                 />
-                <span style={{ fontSize: 13, color: '#4B5563' }}>是否推送企微消息</span>
-              </div>
+                <span style={{ fontSize: 13, color: '#4B5563', whiteSpace: 'nowrap' }}>是否推送企微消息</span>
 
-              {form.pushWxMessage && (
-                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed #EDEFF2' }}>
-                  {/* 「风险等级」文字与复选项同行 */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
-                    <span style={{ fontSize: 13, color: '#4B5563' }}>
+                {form.pushWxMessage && (
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: 22,
+                    marginLeft: 16, paddingLeft: 16, borderLeft: '1px solid #EDEFF2',
+                  }}>
+                    <span style={{ fontSize: 13, color: '#4B5563', whiteSpace: 'nowrap' }}>
                       风险等级<span className="req" style={{ marginLeft: 2 }}>*</span>
                     </span>
-                    <div style={{ display: 'flex', gap: 28 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
                       {RISK_LEVELS.map((lv) => (
                         <Checkbox
                           key={lv}
@@ -411,13 +416,13 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
                             riskLevels: c ? [...f.riskLevels, lv] : f.riskLevels.filter((x) => x !== lv),
                           }))}
                         >
-                          <span style={{ fontSize: 13, color: '#4B5563' }}>{lv}</span>
+                          <span style={{ fontSize: 13, color: '#4B5563', whiteSpace: 'nowrap' }}>{lv}</span>
                         </Checkbox>
                       ))}
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </FieldRow>
         )}
