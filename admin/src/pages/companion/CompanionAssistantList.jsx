@@ -11,6 +11,9 @@ import { Toggle } from '../../components/Toggle.jsx';
 import { Checkbox } from '../../components/Checkbox.jsx';
 import { companionScenes, companionApps, qcSchemes } from '../../data/mock.js';
 
+// 质检结果推送可选的风险等级（可多选）
+const RISK_LEVELS = ['高风险', '中风险', '低风险'];
+
 // app_code：系统自动生成，10 位小写字母 + 数字，全局唯一，不对外开放修改
 const CODE_CHARS = 'abcdef0123456789';
 function genAppCode(existing = []) {
@@ -228,6 +231,8 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
     groupId: initial.groupId || '',
     groupGroupId: initial.groupGroupId || '',
     wecomGroupIds: initial.wecomGroupIds || '',
+    pushWxMessage: !!initial.pushWxMessage,
+    riskLevels: [...(initial.riskLevels || [])],
   } : {
     name: '',
     appCode: genAppCode(existingCodes),
@@ -237,6 +242,8 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
     groupId: '',
     groupGroupId: '',
     wecomGroupIds: '',
+    pushWxMessage: false,
+    riskLevels: [],
     desc: '',
     enabled: true,
   }));
@@ -255,6 +262,10 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
     }
     if (form.appIds.length === 0) return toast.error('请至少选择一个伴随应用');
     if (!form.qcSchemeId) return toast.error('请选择质检方案');
+    // 质检结果推送：开启推送时至少勾选一个风险等级
+    if (form.pushWxMessage && form.riskLevels.length === 0) {
+      return toast.error('请至少选择一个需推送的风险等级');
+    }
     onSubmit({ ...form, name: form.name.trim() });
   };
 
@@ -310,7 +321,20 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
               options={companionApps}
               onChange={(ids) => set('appIds', ids)}
             />
-            <select className="select" value={form.qcSchemeId} onChange={(e) => set('qcSchemeId', e.target.value)}>
+            <select
+              className="select"
+              value={form.qcSchemeId}
+              onChange={(e) => {
+                const v = e.target.value;
+                setForm((f) => ({
+                  ...f,
+                  qcSchemeId: v,
+                  // 清空质检方案时一并重置推送配置，避免残留脏数据
+                  pushWxMessage: v ? f.pushWxMessage : false,
+                  riskLevels: v ? f.riskLevels : [],
+                }));
+              }}
+            >
               <option value="">请选择质检方案</option>
               {qcSchemes.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
             </select>
@@ -353,6 +377,47 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
             style={{ width: '100%', resize: 'vertical', marginTop: 10 }}
           />
         </FieldRow>
+
+        {/* 质检结果推送：选择质检方案后展示（是否推送企微消息 + 可多选的风险等级） */}
+        {form.qcSchemeId && (
+          <FieldRow label="质检结果推送" hint="开启推送后可选择需推送的风险等级">
+            <div style={{ border: '1px solid #F2F4F7', borderRadius: 8, padding: '12px 16px', background: '#FCFCFD' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Toggle
+                  checked={!!form.pushWxMessage}
+                  onChange={(v) => setForm((f) => ({
+                    ...f,
+                    pushWxMessage: v,
+                    riskLevels: v ? f.riskLevels : [],
+                  }))}
+                />
+                <span style={{ fontSize: 13, color: '#4B5563' }}>是否推送企微消息</span>
+              </div>
+
+              {form.pushWxMessage && (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed #EDEFF2' }}>
+                  <div style={{ fontSize: 13, color: '#4B5563', marginBottom: 10 }}>
+                    风险等级<span className="req" style={{ marginLeft: 2 }}>*</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 28 }}>
+                    {RISK_LEVELS.map((lv) => (
+                      <Checkbox
+                        key={lv}
+                        checked={form.riskLevels.includes(lv)}
+                        onChange={(c) => setForm((f) => ({
+                          ...f,
+                          riskLevels: c ? [...f.riskLevels, lv] : f.riskLevels.filter((x) => x !== lv),
+                        }))}
+                      >
+                        <span style={{ fontSize: 13, color: '#4B5563' }}>{lv}</span>
+                      </Checkbox>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </FieldRow>
+        )}
 
         {/* 描述 */}
         <FieldRow label="描述" hint="100个字符以内" last>
