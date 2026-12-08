@@ -396,22 +396,25 @@ function CompanionDialog({ mode, initial, existingCodes, onClose, onSubmit }) {
 
               {form.pushWxMessage && (
                 <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed #EDEFF2' }}>
-                  <div style={{ fontSize: 13, color: '#4B5563', marginBottom: 10 }}>
-                    风险等级<span className="req" style={{ marginLeft: 2 }}>*</span>
-                  </div>
-                  <div style={{ display: 'flex', gap: 28 }}>
-                    {RISK_LEVELS.map((lv) => (
-                      <Checkbox
-                        key={lv}
-                        checked={form.riskLevels.includes(lv)}
-                        onChange={(c) => setForm((f) => ({
-                          ...f,
-                          riskLevels: c ? [...f.riskLevels, lv] : f.riskLevels.filter((x) => x !== lv),
-                        }))}
-                      >
-                        <span style={{ fontSize: 13, color: '#4B5563' }}>{lv}</span>
-                      </Checkbox>
-                    ))}
+                  {/* 「风险等级」文字与复选项同行 */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
+                    <span style={{ fontSize: 13, color: '#4B5563' }}>
+                      风险等级<span className="req" style={{ marginLeft: 2 }}>*</span>
+                    </span>
+                    <div style={{ display: 'flex', gap: 28 }}>
+                      {RISK_LEVELS.map((lv) => (
+                        <Checkbox
+                          key={lv}
+                          checked={form.riskLevels.includes(lv)}
+                          onChange={(c) => setForm((f) => ({
+                            ...f,
+                            riskLevels: c ? [...f.riskLevels, lv] : f.riskLevels.filter((x) => x !== lv),
+                          }))}
+                        >
+                          <span style={{ fontSize: 13, color: '#4B5563' }}>{lv}</span>
+                        </Checkbox>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
