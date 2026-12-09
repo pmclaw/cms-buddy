@@ -2,7 +2,7 @@
 // 页面结构：质检统计概览（6 项指标）→ 筛选条（日期范围 / 违规程度 / 员工姓名·所属部门 / 查询 / 导出）→ 命中记录列表
 // 交互：点「员工姓名」→ 该员工**全部会话日期**的命中规则清单；点「命中次数」→ 该员工**当日**的命中规则清单；
 //       规则清单中点「查看详情」→ 该规则命中的全部原始会话消息，可「返回」规则清单；
-//       规则清单底部操作栏支持「撤消质检结果」，撤消后操作栏标记为「已撤消」
+//       会话消息列表中每条消息后提供「撤消质检结果」，撤消后该条标记为「已撤消」
 import React, { useMemo, useState } from 'react';
 import { Icon, Empty } from '../../components/Common.jsx';
 import { Modal } from '../../components/Overlay.jsx';
@@ -181,8 +181,8 @@ export function QcInspectionList() {
   const [session, setSession] = useState(null);
   const [sessionPage, setSessionPage] = useState(1);
   const [sessionPageSize, setSessionPageSize] = useState(20);
-  // 已撤消的质检结果：按「员工 + 会话日期口径」记录（原型内保存在内存中）
-  const [revokedKeys, setRevokedKeys] = useState({});
+  // 已撤消的会话质检结果：按「员工 | 日期口径 | 规则 | 会话」记录（原型内保存在内存中）
+  const [revokedMsgs, setRevokedMsgs] = useState({});
 
   const doSearch = () => {
     setApplied({ range, severity, keyword: keyword.trim() });
@@ -255,12 +255,13 @@ export function QcInspectionList() {
 
   const closeDetail = () => { setDetail(null); setSession(null); };
 
-  // 当前详情对应的结果唯一键（员工 + 全部日期 / 当日）
-  const detailKey = detail ? `${detail.staffName}|${detail.scope === 'day' ? detail.date : ''}` : '';
-  const isRevoked = !!revokedKeys[detailKey];
-  const revokeResult = () => {
-    setRevokedKeys((m) => ({ ...m, [detailKey]: true }));
-    toast.success('已撤消该质检结果');
+  // 会话消息撤消：唯一键 + 撤消动作
+  const msgKey = (s) => (detail && session
+    ? `${detail.staffName}|${detail.scope === 'day' ? detail.date : ''}|${session.ruleId}|${s.id}`
+    : '');
+  const revokeMsg = (s) => {
+    setRevokedMsgs((m) => ({ ...m, [msgKey(s)]: true }));
+    toast.success('已撤消该会话的质检结果');
   };
 
   return (
@@ -423,37 +424,6 @@ export function QcInspectionList() {
             total={ruleRows.length}
             onChange={(p, size) => { if (size) { setRulePageSize(size); setRulePage(1); return; } setRulePage(p); }}
           />
-
-          {/* 操作栏：撤消质检结果 */}
-          <div
-            style={{
-              marginTop: 16, paddingTop: 14, borderTop: '1px solid #F2F4F7',
-              display: 'flex', alignItems: 'center', gap: 12,
-            }}
-          >
-            <span style={{ fontSize: 13, color: '#6B7280' }}>操作</span>
-            {isRevoked ? (
-              <span
-                className="qc-revoked"
-                style={{
-                  marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6,
-                  height: 26, padding: '0 12px', borderRadius: 13,
-                  background: '#F3F4F6', color: '#6B7280', fontSize: 12.5,
-                }}
-              >
-                <Icon name="check" size={12} color="#9CA3AF" />
-                已撤消
-              </span>
-            ) : (
-              <button
-                className="btn btn-default"
-                onClick={revokeResult}
-                style={{ marginLeft: 'auto', color: '#DC2626', borderColor: '#FCA5A5' }}
-              >
-                撤消质检结果
-              </button>
-            )}
-          </div>
         </Modal>
       )}
 
@@ -481,6 +451,7 @@ export function QcInspectionList() {
                 <tr>
                   <th width={180}>会话时间</th>
                   <th>会话内容</th>
+                  <th width={130}>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -488,6 +459,27 @@ export function QcInspectionList() {
                   <tr key={s.id}>
                     <td style={{ color: '#4B5563', verticalAlign: 'top' }}>{s.time}</td>
                     <td style={{ color: '#4B5563', lineHeight: 1.9 }}>{s.content}</td>
+                    <td style={{ verticalAlign: 'top' }}>
+                      {revokedMsgs[msgKey(s)] ? (
+                        <span
+                          className="qc-revoked"
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 5,
+                            height: 24, padding: '0 10px', borderRadius: 12,
+                            background: '#F3F4F6', color: '#6B7280', fontSize: 12.5,
+                          }}
+                        >
+                          <Icon name="check" size={12} color="#9CA3AF" />
+                          已撤消
+                        </span>
+                      ) : (
+                        <span
+                          className="link"
+                          onClick={() => revokeMsg(s)}
+                          style={{ color: '#DC2626', cursor: 'pointer' }}
+                        >撤消质检结果</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
