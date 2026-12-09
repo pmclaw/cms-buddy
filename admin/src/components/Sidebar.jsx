@@ -13,7 +13,9 @@ import brandLogo from '../assets/cmslogo2026.png';
 //    - 任务模板管理
 // 2) 会话辅助管理
 //    - 伴随助理管理
-// 3) 运营监控管理
+// 3) 智能质检管理
+//    - 质检核查管理
+// 4) 运营监控管理
 //    - Buddy 运营看板 / 历史问答记录 / 自动化任务订阅 / 任务执行记录
 // 4) 系统配置管理（占位）
 //    - 模型接入管理 / 系统提示词管理 / 权限配置管理
@@ -40,6 +42,14 @@ const MENUS = [
     title: '会话辅助管理',
     children: [
       { key: 'companion', label: '伴随助理管理', path: '/companion-assistants' },
+    ],
+  },
+  {
+    key: 'qc',
+    icon: 'check',
+    title: '智能质检管理',
+    children: [
+      { key: 'qcInspect', label: '质检核查管理', path: '/qc/inspection' },
     ],
   },
   {

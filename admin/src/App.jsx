@@ -22,6 +22,7 @@ import { TaskRecordList } from './pages/ops/TaskRecordList.jsx';
 import { UserGroupList } from './pages/user-groups/UserGroupList.jsx';
 import { UserGroupEdit } from './pages/user-groups/UserGroupEdit.jsx';
 import { CompanionAssistantList } from './pages/companion/CompanionAssistantList.jsx';
+import { QcInspectionList } from './pages/qc/QcInspectionList.jsx';
 import { BuddyParams } from './pages/settings/BuddyParams.jsx';
 
 export default function App() {
@@ -55,6 +56,8 @@ export default function App() {
               <Route path="user-groups/edit/:id" element={<UserGroupEdit />} />
 
               <Route path="companion-assistants" element={<CompanionAssistantList />} />
+
+              <Route path="qc/inspection" element={<QcInspectionList />} />
 
               <Route path="buddy-params" element={<BuddyParams />} />
 
