@@ -1,13 +1,13 @@
-// 会话辅助看板（Buddy运营看板之下同级的看板页）
-// 顶部：时间范围筛选（今日/昨日/近7日/近30日/累计/自定义）+ 导出报表 + 标题 + 页签（整体概览 / 财客&基客-会话辅助）
+// 伴随助理统计分析（Buddy运营看板之下同级的看板页）
+// 顶部：时间范围筛选（今日/昨日/近7日/近30日/累计/自定义）+ 导出报表 + 标题 + 页签（整体概览 / 财客&基客-会话辅助 / 托管-会话辅助）
 // 整体概览：5 个 KPI 卡片（悬停 ⓘ 展示计算口径）→ 气泡访问 PV/UV 趋势 + 触发→采纳转化链路趋势 → 各领域使用情况对比 → 各领域伴随触发量占比
 // 财客&基客-会话辅助：4 个 KPI 卡片 → 5 个伴随场景卡片 → 场景触发 VS 采纳 + 伴随触发趋势 → 场景伴随详细数据
+// 托管-会话辅助：4 个 KPI 卡片 → 5 个伴随应用（客户安抚/知识问答/进度查询/菜单伴随/文档伴随）→ 触发 VS 采纳 + 伴随触发趋势 → 详细数据
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useToast } from '../../contexts/ToastContext.jsx';
 import {
-  TIME_RANGES, BOARD_TABS, KPI_TIPS, DOMAIN_USAGE, DOMAIN_SHARE, SCENARIOS,
-  buildSessionBoard,
+  TIME_RANGES, BOARD_TABS, KPI_TIPS, fmtNum, buildSessionBoard,
 } from '../../data/sessionBoardMock.js';
 
 // ---------- 设计稿配色 ----------
@@ -275,7 +275,7 @@ function ScenarioCard({ s }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <Dot color={s.color} />
         <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{s.name}</span>
-        <span style={{ marginLeft: 'auto', fontSize: 12, color: s.hasRate ? C.red : '#C2C7D0' }}>
+        <span style={{ marginLeft: 'auto', fontSize: 12, color: s.hasRate ? (s.deltaUp ? C.red : C.green) : '#C2C7D0' }}>
           {s.hasRate ? s.delta : '—'}
         </span>
       </div>
@@ -315,16 +315,22 @@ export function SessionAssistBoard() {
     main?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const tabLabel = BOARD_TABS.find((t) => t.key === tab)?.label || '整体概览';
+
   const exportReport = () => {
     let header; let rows; let name;
     if (tab === 'overview') {
       name = '整体概览';
       header = ['渠道', '气泡PV', '气泡UV', '触发数', '采纳数', '采纳率'];
-      rows = DOMAIN_USAGE.map((d) => [d.name, d.pv, d.uv, d.trigger, d.adopt, d.rate]);
+      rows = data.domainUsage.map((d) => [d.name, d.pv, d.uv, d.trigger, d.adopt, d.rate]);
     } else {
-      name = '财客&基客-会话辅助';
-      header = ['伴随场景', '触发数', '采纳数', '采纳率', '环比', '触发占比'];
-      rows = SCENARIOS.map((s) => [s.name, s.trigger, s.adopt, s.rateText, s.delta, '0%']);
+      const d = tab === 'hosted' ? data.hosted : data.customer;
+      const colName = tab === 'hosted' ? '伴随应用' : '伴随场景';
+      name = tabLabel;
+      header = [colName, '触发数', '采纳数', '采纳率', '环比', '触发占比'];
+      rows = d.scenarios.map((s) => [
+        s.name, s.trigger, s.adopt, s.rateText, s.delta, `${s.sharePct.toFixed(1)}%`,
+      ]);
     }
     const csv = '\ufeff' + [header, ...rows]
       .map((cols) => cols.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
@@ -332,7 +338,7 @@ export function SessionAssistBoard() {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `会话辅助看板_${name}_${rangeLabel}.csv`;
+    a.download = `伴随助理统计分析_${name}_${rangeLabel}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success(`已导出报表：${name}（${rangeLabel}）`);
@@ -343,19 +349,108 @@ export function SessionAssistBoard() {
     { label: '气泡访问PV', value: data.kpis.pvText, color: C.blue, delta: data.kpis.pvDelta, tip: KPI_TIPS.pv },
     { label: '气泡访问UV', value: data.kpis.uvText, color: C.green, delta: data.kpis.uvDelta, tip: KPI_TIPS.uv },
     { label: '伴随触发数', value: data.kpis.triggerText, color: C.orange, delta: data.kpis.triggerDelta, tip: KPI_TIPS.trigger },
-    { label: '伴随采纳数', value: data.kpis.adoptText, color: C.purple, tip: KPI_TIPS.adopt },
+    { label: '伴随采纳数', value: data.kpis.adoptText, color: C.purple, delta: data.kpis.adoptDelta, tip: KPI_TIPS.adopt },
     { label: '伴随采纳率', value: data.kpis.rateText, color: C.teal, delta: data.kpis.rateDelta, tip: KPI_TIPS.rate },
   ];
 
-  // ---- 财客&基客 KPI ----
-  const kpiList2 = [
-    { label: '伴随触发总数', value: '0', color: C.blueDot, delta: { dir: 'down', text: '100%' } },
-    { label: '伴随采纳总数', value: '0', color: C.green },
-    { label: '整体采纳率', value: '0%', color: C.teal, delta: { dir: 'up', text: '0%' }, tip: KPI_TIPS.overallRate },
-    { label: '活跃伴随场景', value: '0', unit: '个', color: C.purple, delta: { dir: 'down', text: '100%' } },
-  ];
+  // ---- 场景页签（财客&基客 / 托管）区块渲染 ----
+  const renderScenarioTab = (d, isHosted) => {
+    const kpiList2 = [
+      { label: '伴随触发总数', value: d.kpis.triggerText, color: C.blueDot, delta: d.kpis.triggerDelta },
+      { label: '伴随采纳总数', value: d.kpis.adoptText, color: C.green, delta: d.kpis.adoptDelta },
+      { label: '整体采纳率', value: d.kpis.rateText, color: C.teal, delta: d.kpis.rateDelta, tip: KPI_TIPS.overallRate },
+      { label: d.activeLabel, value: d.kpis.activeText, unit: '个', color: C.purple, delta: d.kpis.activeDelta },
+    ];
+    const colName = isHosted ? '伴随应用' : '伴随场景';
+    return (
+      <>
+        {/* 4 个 KPI */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14 }}>
+          {kpiList2.map((k) => <KpiCard key={k.label} {...k} />)}
+        </div>
 
-  const zero = new Array(data.n || 30).fill(0);
+        {/* 5 个场景卡片 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 14, marginTop: 14 }}>
+          {d.scenarios.map((s) => <ScenarioCard key={s.key} s={s} />)}
+        </div>
+
+        {/* 场景触发 VS 采纳 + 伴随触发趋势 */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1.05fr 1fr', gap: 14, marginTop: 16 }}>
+          <div style={{ ...cardStyle, padding: '16px 20px 8px' }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text2 }}>{tabLabel} — 场景触发 VS 采纳</div>
+            <div style={{ marginTop: 14 }}>
+              {d.scenarios.map((s) => (
+                <div key={s.key} style={{ marginBottom: 16 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <Dot color={s.color} />
+                    <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{s.name}</span>
+                    <span style={{ marginLeft: 'auto', fontSize: 12.5, color: s.hasRate ? C.orange : C.text4 }}>{s.hasRate ? s.rateText : '--'}</span>
+                  </div>
+                  {[['触发', s.trigger], ['采纳', s.adopt]].map(([lb, val]) => (
+                    <div key={lb} style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 9 }}>
+                      <span style={{ width: 28, fontSize: 12, color: C.text3, flexShrink: 0 }}>{lb}</span>
+                      <div style={{ flex: 1, height: 10, borderRadius: 5, background: C.track, overflow: 'hidden' }}>
+                        {val > 0 && (
+                          <div style={{
+                            width: `${Math.max(4, Math.round((val / d.maxTrigger) * 100))}%`,
+                            height: '100%', borderRadius: 5, background: s.color,
+                          }} />
+                        )}
+                      </div>
+                      <span style={{ width: 42, textAlign: 'right', fontSize: 12.5, color: C.text2, flexShrink: 0 }}>{fmtNum(val)}</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ ...cardStyle, padding: '16px 20px 14px' }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text2 }}>伴随触发趋势 — 各场景</div>
+            <div style={{ marginTop: 8 }}>
+              <SmoothChart
+                labels={data.labels}
+                leftTicks={d.chartTicks}
+                height={304}
+                series={d.scenarios.map((s, i) => ({ name: s.name, data: d.trigSeries[i], color: s.color }))}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 场景伴随详细数据 */}
+        <div style={{ ...cardStyle, padding: '18px 22px 10px', marginTop: 16 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.text2, marginBottom: 10 }}>场景伴随详细数据</div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ borderBottom: `1px solid ${C.cardLine}` }}>
+                <th style={{ textAlign: 'left', padding: '11px 12px', fontWeight: 500, color: C.text2, width: '24%' }}>{colName}</th>
+                {['触发数', '采纳数', '采纳率', '环比', '触发占比'].map((h) => (
+                  <th key={h} style={{ textAlign: 'center', padding: '11px 12px', fontWeight: 500, color: C.text2 }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {d.scenarios.map((s) => (
+                <tr key={s.key} style={{ borderBottom: '1px solid #F4F5F7' }}>
+                  <td style={{ padding: '15px 12px', color: C.text2 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                      <Dot color={s.color} />{s.name}
+                    </span>
+                  </td>
+                  <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>{fmtNum(s.trigger)}</td>
+                  <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>{fmtNum(s.adopt)}</td>
+                  <td style={{ padding: '15px 12px', textAlign: 'center', color: C.orange }}>{s.rateText}</td>
+                  <td style={{ padding: '15px 12px', textAlign: 'center', color: s.hasRate ? (s.deltaUp ? C.red : C.green) : '#C2C7D0' }}>{s.delta}</td>
+                  <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>{s.sharePct.toFixed(1)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  };
 
   return (
     <div style={{ background: C.pageBg, minHeight: '100%' }}>
@@ -423,8 +518,8 @@ export function SessionAssistBoard() {
         </div>
 
         <div style={{ marginTop: 20 }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: C.text, letterSpacing: 0.2 }}>会话辅助详细分析</div>
-          <div style={{ marginTop: 8, fontSize: 12.5, color: C.text4 }}>访问 · 触发 · 采纳 全链路 · 多领域精细化分析</div>
+          <div style={{ fontSize: 18, fontWeight: 700, color: C.text, letterSpacing: 0.2 }}>伴随助理统计分析</div>
+          <div style={{ marginTop: 8, fontSize: 12.5, color: C.text4 }}>访问 · 触发 · 采纳 全链路 · 多场景精细化分析</div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 32, marginTop: 14 }}>
@@ -508,7 +603,7 @@ export function SessionAssistBoard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {DOMAIN_USAGE.map((d) => (
+                  {data.domainUsage.map((d) => (
                     <tr key={d.name} style={{ borderBottom: '1px solid #F4F5F7' }}>
                       <td style={{ padding: '15px 12px', color: C.text2 }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
@@ -528,7 +623,7 @@ export function SessionAssistBoard() {
             {/* 各领域伴随触发量占比 */}
             <div style={{ ...cardStyle, padding: '18px 22px 8px', marginTop: 16 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: C.text2, marginBottom: 6 }}>各领域伴随触发量占比</div>
-              {DOMAIN_SHARE.map((d) => (
+              {data.domainShare.map((d) => (
                 <div key={d.name} style={{ padding: '13px 0 15px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <Dot color={d.color} />
@@ -547,90 +642,10 @@ export function SessionAssistBoard() {
               ))}
             </div>
           </>
+        ) : tab === 'hosted' ? (
+          renderScenarioTab(data.hosted, true)
         ) : (
-          <>
-            {/* 财客&基客 4 个 KPI */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14 }}>
-              {kpiList2.map((k) => <KpiCard key={k.label} {...k} />)}
-            </div>
-
-            {/* 5 个伴随场景卡片 */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 14, marginTop: 14 }}>
-              {SCENARIOS.map((s) => <ScenarioCard key={s.key} s={s} />)}
-            </div>
-
-            {/* 场景触发 VS 采纳 + 伴随触发趋势 */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1.05fr 1fr', gap: 14, marginTop: 16 }}>
-              <div style={{ ...cardStyle, padding: '16px 20px 8px' }}>
-                <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text2 }}>财客&amp;基客-会话辅助 — 场景触发 VS 采纳</div>
-                <div style={{ marginTop: 14 }}>
-                  {SCENARIOS.map((s) => (
-                    <div key={s.key} style={{ marginBottom: 16 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                        <Dot color={s.color} />
-                        <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{s.name}</span>
-                        <span style={{ marginLeft: 'auto', fontSize: 12.5, color: C.orange }}>{s.hasRate ? s.rateText : '--'}</span>
-                      </div>
-                      {[['触发', s.trigger], ['采纳', s.adopt]].map(([lb, val]) => (
-                        <div key={lb} style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 9 }}>
-                          <span style={{ width: 28, fontSize: 12, color: C.text3, flexShrink: 0 }}>{lb}</span>
-                          <div style={{ flex: 1, height: 10, borderRadius: 5, background: C.track, overflow: 'hidden' }}>
-                            {val > 0 && (
-                              <div style={{ width: '100%', height: '100%', borderRadius: 5, background: s.color }} />
-                            )}
-                          </div>
-                          <span style={{ width: 24, textAlign: 'right', fontSize: 12.5, color: C.text2, flexShrink: 0 }}>{val}</span>
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ ...cardStyle, padding: '16px 20px 14px' }}>
-                <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text2 }}>伴随触发趋势 — 各场景</div>
-                <div style={{ marginTop: 8 }}>
-                  <SmoothChart
-                    labels={data.labels}
-                    leftTicks={[0, 1]}
-                    height={304}
-                    series={SCENARIOS.map((s) => ({ name: s.name, data: zero, color: s.color }))}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* 场景伴随详细数据 */}
-            <div style={{ ...cardStyle, padding: '18px 22px 10px', marginTop: 16 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: C.text2, marginBottom: 10 }}>场景伴随详细数据</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                <thead>
-                  <tr style={{ borderBottom: `1px solid ${C.cardLine}` }}>
-                    <th style={{ textAlign: 'left', padding: '11px 12px', fontWeight: 500, color: C.text2, width: '24%' }}>伴随场景</th>
-                    {['触发数', '采纳数', '采纳率', '环比', '触发占比'].map((h) => (
-                      <th key={h} style={{ textAlign: 'center', padding: '11px 12px', fontWeight: 500, color: C.text2 }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {SCENARIOS.map((s) => (
-                    <tr key={s.key} style={{ borderBottom: '1px solid #F4F5F7' }}>
-                      <td style={{ padding: '15px 12px', color: C.text2 }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-                          <Dot color={s.color} />{s.name}
-                        </span>
-                      </td>
-                      <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>{s.trigger}</td>
-                      <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>{s.adopt}</td>
-                      <td style={{ padding: '15px 12px', textAlign: 'center', color: C.orange }}>{s.rateText}</td>
-                      <td style={{ padding: '15px 12px', textAlign: 'center', color: s.hasRate ? C.red : '#C2C7D0' }}>{s.delta}</td>
-                      <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>0%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+          renderScenarioTab(data.customer, false)
         )}
       </div>
 
