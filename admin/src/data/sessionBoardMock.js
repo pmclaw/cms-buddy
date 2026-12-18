@@ -89,7 +89,7 @@ function hashStr(s) {
 }
 
 const pad2 = (n) => String(n).padStart(2, '0');
-const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+const md = (d) => `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
 const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmtDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
