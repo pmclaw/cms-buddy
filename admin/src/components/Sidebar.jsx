@@ -31,6 +31,7 @@ const MENUS = [
       { key: 'mcp', label: 'MCP服务注册', path: '/mcps' },
       { key: 'template', label: '任务模板管理', path: '/templates' },
       { key: 'cockpit', label: 'Buddy运营看板', path: '/ops/cockpit' },
+      { key: 'sessionCockpit', label: '会话辅助看板', path: '/ops/session-cockpit' },
       { key: 'run', label: '任务执行记录', path: '/ops/run' },
       { key: 'userGroup', label: '用户组管理', path: '/user-groups' },
       { key: 'buddyParams', label: 'Buddy参数管理', path: '/buddy-params', roles: ['system_admin'] },

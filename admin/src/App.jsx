@@ -18,6 +18,7 @@ import { TenantSkills } from './pages/tenant-features/TenantSkills.jsx';
 import { TenantMCPs } from './pages/tenant-features/TenantMCPs.jsx';
 import { TenantExperts } from './pages/tenant-features/TenantExperts.jsx';
 import { BuddyDashboard } from './pages/ops/BuddyDashboard.jsx';
+import { SessionAssistBoard } from './pages/ops/SessionAssistBoard.jsx';
 import { TaskRecordList } from './pages/ops/TaskRecordList.jsx';
 import { UserGroupList } from './pages/user-groups/UserGroupList.jsx';
 import { UserGroupEdit } from './pages/user-groups/UserGroupEdit.jsx';
@@ -49,6 +50,7 @@ export default function App() {
               <Route path="templates" element={<TemplateManagement />} />
 
               <Route path="ops/cockpit" element={<BuddyDashboard />} />
+              <Route path="ops/session-cockpit" element={<SessionAssistBoard />} />
               <Route path="ops/run" element={<TaskRecordList />} />
 
               <Route path="user-groups" element={<UserGroupList />} />
