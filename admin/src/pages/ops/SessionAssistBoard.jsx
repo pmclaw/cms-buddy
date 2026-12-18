@@ -289,6 +289,38 @@ function ScenarioCard({ s }) {
   );
 }
 
+// ---------- 专题场景统计卡片（页面底部独立主题维度） ----------
+function TopicCard({ t }) {
+  const metrics = [
+    { label: 'UV', value: fmtNum(t.uv), color: C.blue },
+    { label: 'PV', value: fmtNum(t.pv), color: C.green },
+  ];
+  return (
+    <div style={{ ...cardStyle, padding: '16px 18px 18px', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Dot color={t.color} />
+        <span style={{ fontSize: 13.5, fontWeight: 600, color: C.text }}>{t.name}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+        {metrics.map((m) => (
+          <div
+            key={m.label}
+            style={{
+              flex: 1, minWidth: 0, borderRadius: 6, padding: '10px 12px 11px',
+              background: '#F6F8FB',
+            }}
+          >
+            <div style={{ fontSize: 12, color: C.text3, lineHeight: 1.2 }}>{m.label}</div>
+            <div style={{ marginTop: 6, fontSize: 20, fontWeight: 700, color: m.color, lineHeight: 1.2 }}>
+              {m.value}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ---------- 页面 ----------
 export function SessionAssistBoard() {
   const toast = useToast();
@@ -647,6 +679,15 @@ export function SessionAssistBoard() {
         ) : (
           renderScenarioTab(data.customer, false)
         )}
+
+        {/* ===== 页面底部：专题场景统计分析（独立主题维度，跟随统计周期，可扩展更多卡片） ===== */}
+        <div style={{ marginTop: 28, paddingTop: 24, borderTop: '1px solid #E9ECF1' }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: C.text, letterSpacing: 0.2 }}>专题场景统计分析</div>
+          <div style={{ marginTop: 8, fontSize: 12.5, color: C.text4 }}>为各类专属个性化场景提供访问使用统计概览</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14, marginTop: 16 }}>
+            {data.topics.map((t) => <TopicCard key={t.key} t={t} />)}
+          </div>
+        </div>
       </div>
 
       {/* 回到顶部浮钮 */}

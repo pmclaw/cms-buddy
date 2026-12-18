@@ -80,6 +80,18 @@ export const HOSTED_META = [
 const HOSTED_TRIG_W = [0.324, 0.255, 0.198, 0.136, 0.088];
 const HOSTED_ADOPT_W = [0.330, 0.264, 0.191, 0.127, 0.088];
 
+// 专题场景统计（页面底部独立主题维度，可扩展更多卡片）
+export const TOPIC_SCENES = [
+  { key: 'dept-product-summary', name: '营业部产品群总结', color: '#0065F4' },
+];
+const TOPIC_CONF = {
+  today: { pv: 1860, uv: 142 },
+  yesterday: { pv: 1720, uv: 128 },
+  '7d': { pv: 11280, uv: 486 },
+  '30d': { pv: 46200, uv: 1860 },
+  total: { pv: 328000, uv: 12400 },
+};
+
 // 固定「今日/昨日」基准日 —— 与项目 mock 当前时间保持稳定
 export const BOARD_TODAY = '2026-12-18';
 
@@ -391,11 +403,18 @@ export function buildSessionBoard(rangeKey, custom) {
     '活跃伴随应用'
   );
 
+  // 专题场景统计（营业部产品群总结等，随统计周期变化；后续可在此扩展更多专题卡片）
+  const topicBase = key === 'custom'
+    ? { pv: conf.n * 1420, uv: Math.max(24, conf.n * 62) }
+    : (TOPIC_CONF[key] || TOPIC_CONF['30d']);
+  const topics = TOPIC_SCENES.map((t) => ({ ...t, pv: topicBase.pv, uv: topicBase.uv }));
+
   const totalTrigger = sum(trigger);
   const totalAdopt = sum(adopt);
   const overallRate = totalTrigger ? (totalAdopt / totalTrigger) * 100 : 0;
 
   return {
+    topics,
     n,
     labels,
     pv,
