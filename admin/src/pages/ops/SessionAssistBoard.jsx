@@ -522,7 +522,12 @@ export function SessionAssistBoard() {
           <div style={{ marginTop: 8, fontSize: 12.5, color: C.text4 }}>访问 · 触发 · 采纳 全链路 · 多场景精细化分析</div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 32, marginTop: 14 }}>
+        {/* 常驻统计卡片（位于页签之上，三个页签共用） */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 14, marginTop: 16 }}>
+          {kpiList.map((k) => <KpiCard key={k.label} {...k} />)}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 32, marginTop: 18 }}>
           {BOARD_TABS.map((t) => {
             const active = tab === t.key;
             return (
@@ -549,11 +554,6 @@ export function SessionAssistBoard() {
       <div style={{ padding: '20px 24px 56px' }}>
         {tab === 'overview' ? (
           <>
-            {/* KPI 卡片 */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 14 }}>
-              {kpiList.map((k) => <KpiCard key={k.label} {...k} />)}
-            </div>
-
             {/* 两个趋势图 */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 16 }}>
               <div style={{ ...cardStyle, padding: '16px 20px 14px' }}>
