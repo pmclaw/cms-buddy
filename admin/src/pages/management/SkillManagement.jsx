@@ -1620,7 +1620,6 @@ function MarkdownEditor({ value, onChange, readOnly }) {
 
   return (
     <div>
-      <div style={{ fontSize: 13, color: '#4B5563', marginBottom: 8 }}>Markdown 编辑器</div>
       <div style={{
         border: '1px solid #E5E7EB', borderRadius: 6, overflow: 'hidden',
         background: '#fff',
