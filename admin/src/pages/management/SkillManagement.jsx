@@ -986,7 +986,7 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
             {/* 顶部：版本数量说明 + 右上角「添加新版本」 */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
               <div style={{ fontSize: 12.5, color: '#6B7280' }}>
-                共 <strong style={{ color: '#E89E57' }}>{versions.length}</strong> 个版本，同一时间仅启用一个版本
+                共 <strong style={{ color: '#E89E57' }}>{versions.length}</strong> 个版本
               </div>
               <button
                 className="btn btn-primary"
