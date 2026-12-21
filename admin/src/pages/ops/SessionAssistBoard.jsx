@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useToast } from '../../contexts/ToastContext.jsx';
 import {
-  TIME_RANGES, BOARD_TABS, KPI_TIPS, fmtNum, buildSessionBoard,
+  TIME_RANGES, BOARD_TABS, KPI_TIPS, fmtNum, buildSessionBoard, getBoardDateRange,
 } from '../../data/sessionBoardMock.js';
 
 // ---------- 设计稿配色 ----------
@@ -325,12 +325,16 @@ function TopicCard({ t }) {
 export function SessionAssistBoard() {
   const toast = useToast();
   const [rangeKey, setRangeKey] = useState('30d');
-  const [custom, setCustom] = useState({ start: '2026-11-19', end: '2026-12-18' });
+  const [custom, setCustom] = useState(() => {
+    const r = getBoardDateRange('30d');
+    return { start: r.start, end: r.end };
+  });
   const [tab, setTab] = useState('overview');
   const [showTop, setShowTop] = useState(false);
 
   const data = useMemo(() => buildSessionBoard(rangeKey, custom), [rangeKey, custom]);
   const rangeLabel = TIME_RANGES.find((r) => r.key === rangeKey)?.label || '近30日';
+  const rangeDateText = getBoardDateRange(rangeKey, custom).text;
 
   // 顶部「回到顶部」浮钮（滚动容器为 Layout 的 main）
   useEffect(() => {
@@ -682,8 +686,21 @@ export function SessionAssistBoard() {
 
         {/* ===== 页面底部：专题场景统计分析（独立主题维度，跟随统计周期，可扩展更多卡片） ===== */}
         <div style={{ marginTop: 28, paddingTop: 24, borderTop: '1px solid #E9ECF1' }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: C.text, letterSpacing: 0.2 }}>专题场景统计分析</div>
-          <div style={{ marginTop: 8, fontSize: 12.5, color: C.text4 }}>为各类专属个性化场景提供访问使用统计概览</div>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+            <div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: C.text, letterSpacing: 0.2 }}>专题场景统计分析</div>
+              <div style={{ marginTop: 8, fontSize: 12.5, color: C.text4 }}>为各类专属个性化场景提供访问使用统计概览</div>
+            </div>
+            <div
+              title="当前统计时间段"
+              style={{
+                flexShrink: 0, marginTop: 3, fontSize: 13, color: C.text2, whiteSpace: 'nowrap',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {rangeDateText}
+            </div>
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14, marginTop: 16 }}>
             {data.topics.map((t) => <TopicCard key={t.key} t={t} />)}
           </div>

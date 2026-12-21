@@ -92,9 +92,6 @@ const TOPIC_CONF = {
   total: { pv: 328000, uv: 12400 },
 };
 
-// 固定「今日/昨日」基准日 —— 与项目 mock 当前时间保持稳定
-export const BOARD_TODAY = '2026-12-18';
-
 // ---------- 工具 ----------
 function mulberry32(a) {
   return function () {
@@ -117,6 +114,38 @@ const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return ne
 const fmtDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const sum = (arr) => arr.reduce((s, v) => s + v, 0);
+
+// 「今日」基准日：取本机当天日期（看板时间范围与展示均以此为锚点）
+export const BOARD_TODAY = fmtDate(new Date());
+
+// 当前选中时间范围的实际日期区间（看板顶部筛选与「专题场景统计分析」右侧展示共用）
+export function getBoardDateRange(rangeKey, custom) {
+  const today = parseDate(BOARD_TODAY);
+  let start;
+  let end;
+  switch (rangeKey) {
+    case 'today':
+      start = today; end = today; break;
+    case 'yesterday':
+      start = addDays(today, -1); end = addDays(today, -1); break;
+    case '7d':
+      start = addDays(today, -6); end = today; break;
+    case 'total':
+      start = new Date(today.getFullYear(), 0, 1); end = today; break;
+    case 'custom': {
+      const s = parseDate(custom?.start || fmtDate(addDays(today, -29)));
+      const eRaw = parseDate(custom?.end || fmtDate(today));
+      const e = eRaw < s ? s : eRaw;
+      start = s; end = e; break;
+    }
+    default:
+      start = addDays(today, -29); end = today;
+  }
+  const sText = fmtDate(start);
+  const eText = fmtDate(end);
+  return { start: sText, end: eText, text: sText === eText ? sText : `${sText}至${eText}` };
+}
+
 
 export function fmtPv(n) {
   if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
@@ -310,7 +339,7 @@ export function buildSessionBoard(rangeKey, custom) {
   let seedBase;
 
   if (key === 'custom') {
-    const start = parseDate(custom?.start || '2026-11-19');
+    const start = parseDate(custom?.start || fmtDate(addDays(parseDate(BOARD_TODAY), -29)));
     const endRaw = parseDate(custom?.end || BOARD_TODAY);
     const end = endRaw < start ? start : endRaw;
     const days = Math.min(60, Math.max(1, Math.round((end - start) / 86400000) + 1));
@@ -340,7 +369,7 @@ export function buildSessionBoard(rangeKey, custom) {
       const end = parseDate(BOARD_TODAY);
       labels = [0, 2, 4, 6].map((i) => ({ index: i, text: md(addDays(end, i - 6)) }));
     } else if (key === '30d') {
-      const start = parseDate('2026-11-19');
+      const start = addDays(parseDate(BOARD_TODAY), -29);
       labels = [0, 6, 12, 18, 24].map((i) => ({ index: i, text: md(addDays(start, i)) }));
     } else if (key === 'total') {
       labels = [0, 2, 4, 6, 8, 10].map((i) => ({ index: i, text: `${i + 1}月` }));
