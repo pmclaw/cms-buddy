@@ -2113,9 +2113,6 @@ function MarkdownEditor({ value, onChange, readOnly }) {
           <span>{value.length} 字符 · {value.split('\n').length} 行</span>
         </div>
       </div>
-      <div style={{ marginTop: 8, fontSize: 12, color: '#9CA3AF' }}>
-        可编写技能的系统提示词、参数说明、调用逻辑等内容，工具栏支持快捷插入常用 Markdown 格式。
-      </div>
     </div>
   );
 }
