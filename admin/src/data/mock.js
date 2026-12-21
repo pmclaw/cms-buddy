@@ -971,6 +971,67 @@ export const skills = [
   },
 ];
 
+// 技能版本数据：每个技能至少包含一个默认启用的初始版本；部分技能预置多版本用于版本管理演示
+const SKILL_PRESET_VERSIONS = {
+  S001: [
+    {
+      id: 'S001-v120', versionNo: 'V1.2.0',
+      note: '新增资金面与舆情面诊断维度，优化报告结构', creator: '赵明',
+      updateTime: '2026-08-04 10:15', enabled: true, editMode: 'online',
+      skillContent: '# 技能提示词\n\n请在此编写个股诊断的系统提示词与调用逻辑...\n\n## 调用示例\n\n```\n用户输入：请帮我诊断 600519 贵州茅台\n技能响应：输出基本面、技术面、资金面与舆情面的核心结论\n```',
+    },
+    {
+      id: 'S001-v110', versionNo: 'V1.1.0',
+      note: '补充技术面指标解读与风险提示', creator: '赵明',
+      updateTime: '2026-07-18 14:30', enabled: false, editMode: 'online',
+      skillContent: '# 技能提示词\n\n输出个股基本面与技术面诊断结论...',
+    },
+    {
+      id: 'S001-v100', versionNo: 'V1.0.0',
+      note: '初始版本', creator: '赵明',
+      updateTime: '2026-07-01 09:00', enabled: false, editMode: 'upload',
+      skillContent: '[已上传压缩包] 个股诊断_V1.0.0.zip (86.4 KB)',
+    },
+  ],
+  S002: [
+    {
+      id: 'S002-v100', versionNo: 'V1.0.0',
+      note: '初始版本', creator: '王强',
+      updateTime: '2026-08-01 09:42', enabled: true, editMode: 'upload',
+      skillContent: '[已上传压缩包] 盘前小结_V1.0.0.zip (64.2 KB)',
+    },
+  ],
+  S004: [
+    {
+      id: 'S004-v210', versionNo: 'V2.1.0',
+      note: '支持定时任务批量管理与执行记录查看', creator: '江超',
+      updateTime: '2026-08-01 11:30', enabled: true, editMode: 'online',
+      skillContent: '# 技能提示词\n\n帮助用户创建、查询与管理定时任务...',
+    },
+    {
+      id: 'S004-v200', versionNo: 'V2.0.0',
+      note: '新增任务失败自动重试能力', creator: '江超',
+      updateTime: '2026-07-10 16:00', enabled: false, editMode: 'online',
+      skillContent: '# 技能提示词\n\n创建定时任务并支持失败重试...',
+    },
+  ],
+};
+skills.forEach((s) => {
+  if (Array.isArray(s.versions) && s.versions.length) return;
+  const preset = SKILL_PRESET_VERSIONS[s.id];
+  if (preset) {
+    s.versions = preset.map((v) => ({ ...v }));
+    return;
+  }
+  const versionNo = s.version ? String(s.version).toUpperCase() : 'V1.0.0';
+  s.versions = [{
+    id: `${s.id}-v100`, versionNo,
+    note: '初始版本', creator: s.creator || '系统管理员',
+    updateTime: s.updateTime || '2026-08-04 10:15', enabled: true,
+    editMode: s.editMode || 'online', skillContent: s.skillContent || '',
+  }];
+});
+
 // Agenthub 技能仓库（供技能表单「通过AgentHub创建」选择）
 // 模拟从 Agenthub 同步过来的技能目录：前端按 updateTime 倒序取最新 6 个默认展示，
 // 并支持按关键词在全部条目中检索。选中后由前端回填技能表单字段。
