@@ -1,5 +1,5 @@
 // 会话辅助看板：时间范围 / 页签 / 指标口径 / 确定性模拟数据
-// 三个页签：整体概览 / 财客&基客-会话辅助 / 托管-会话辅助
+// 五个页签：整体概览 / 财客&基客-会话辅助 / 托管-会话辅助 / 数金-质检 / 金投-质检
 // 数据按时间范围确定性生成（同一范围每次进入数值一致），各指标相互自洽（采纳 ≤ 触发、汇总 = 明细合计）
 
 export const TIME_RANGES = [
@@ -15,7 +15,36 @@ export const BOARD_TABS = [
   { key: 'overview', label: '整体概览' },
   { key: 'customer', label: '财客&基客-会话辅助' },
   { key: 'hosted', label: '托管-会话辅助' },
+  { key: 'shujinQc', label: '数金-质检' },
+  { key: 'jintouQc', label: '金投-质检' },
 ];
+
+// 质检页签（数金-质检 / 金投-质检）：仅涉及质检伴随应用「合规质检」
+// 保留与场景页签一致的统计口径：触发 / 采纳 / 采纳率 + 环比
+export const QC_APPS = {
+  shujinQc: {
+    name: '合规质检', color: '#F41444',
+    total: {
+      today: { trig: 258, adopt: 207, delta: 8.5 },
+      yesterday: { trig: 232, adopt: 186, delta: -4.6 },
+      '7d': { trig: 1620, adopt: 1296, delta: 11.2 },
+      '30d': { trig: 3860, adopt: 3096, delta: 8.5 },
+      total: { trig: 28600, adopt: 22900, delta: 14.6 },
+    },
+    perDay: { trig: 82, adopt: 66, delta: 6.3 },
+  },
+  jintouQc: {
+    name: '合规质检', color: '#F41444',
+    total: {
+      today: { trig: 186, adopt: 148, delta: 6.8 },
+      yesterday: { trig: 172, adopt: 136, delta: -4.1 },
+      '7d': { trig: 1180, adopt: 936, delta: 9.6 },
+      '30d': { trig: 2820, adopt: 2240, delta: 7.9 },
+      total: { trig: 20800, adopt: 16480, delta: 12.3 },
+    },
+    perDay: { trig: 60, adopt: 48, delta: 5.4 },
+  },
+};
 
 // 顶部 KPI 卡片口径说明（悬停 ⓘ 展示）
 export const KPI_TIPS = {
@@ -438,6 +467,56 @@ export function buildSessionBoard(rangeKey, custom) {
     : (TOPIC_CONF[key] || TOPIC_CONF['30d']);
   const topics = TOPIC_SCENES.map((t) => ({ ...t, pv: topicBase.pv, uv: topicBase.uv }));
 
+  // 质检页签数据（数金-质检 / 金投-质检）：单个质检伴随应用「合规质检」，含触发/采纳/采纳率/环比
+  const buildQcTab = (appKey, qa) => {
+    const base = key === 'custom'
+      ? { trig: qa.perDay.trig * n, adopt: qa.perDay.adopt * n, delta: qa.perDay.delta }
+      : (qa.total[key] || qa.total['30d']);
+    const seed = seedBase + (appKey === 'shujinQc' ? 601 : 709);
+    const trigSeries = genShape(n, seed + 1, base.trig, 0.45);
+    const adoptSeries = splitCapped(
+      base.adopt, trigSeries,
+      jitterWeights(trigSeries.map((v) => Math.max(v, 1e-6)), seed + 2, 0.08)
+    );
+    const trig = sum(trigSeries);
+    const adopt = sum(adoptSeries);
+    const rate = trig ? (adopt / trig) * 100 : 0;
+    const dv = base.delta;
+    const up = dv >= 0;
+    const trigger = trig;
+    const scenarios = [{
+      key: 'qc', name: qa.name, color: qa.color,
+      trigger, adopt, rate,
+      rateText: trig ? `${rate.toFixed(2)}%` : '--',
+      hasRate: trig > 0,
+      delta: `${up ? '↗' : '↘'} ${Math.abs(dv).toFixed(1)}%`,
+      deltaUp: up,
+      sharePct: 100,
+    }];
+    return {
+      scenarios,
+      trigSeries: [trigSeries],
+      adoptSeries: [adoptSeries],
+      maxTrigger: Math.max(trigger, 1),
+      chartTicks: niceTicks(Math.max(...trigSeries, 1) * 1.08, 5),
+      totalTrigger: trig,
+      totalAdopt: adopt,
+      kpis: {
+        triggerText: fmtNum(trig),
+        triggerDelta: deltaInfo(dv),
+        adoptText: fmtNum(adopt),
+        adoptDelta: deltaInfo(dv),
+        rateText: `${rate.toFixed(2)}%`,
+        rateDelta: deltaInfo(0.4),
+        activeText: '1',
+        activeDelta: deltaInfo(6.7),
+      },
+      activeLabel: '活跃伴随应用',
+    };
+  };
+  const qc = {};
+  Object.entries(QC_APPS).forEach(([qk, qa]) => { qc[qk] = buildQcTab(qk, qa); });
+
   const totalTrigger = sum(trigger);
   const totalAdopt = sum(adopt);
   const overallRate = totalTrigger ? (totalAdopt / totalTrigger) * 100 : 0;
@@ -464,5 +543,6 @@ export function buildSessionBoard(rangeKey, custom) {
     domainShare,
     customer,
     hosted,
+    qc,
   };
 }

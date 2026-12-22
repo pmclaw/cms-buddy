@@ -1,8 +1,9 @@
 // 伴随助理统计分析（Buddy运营看板之下同级的看板页）
-// 顶部：时间范围筛选（今日/昨日/近7日/近30日/累计/自定义）+ 导出报表 + 标题 + 页签（整体概览 / 财客&基客-会话辅助 / 托管-会话辅助）
+// 顶部：时间范围筛选（今日/昨日/近7日/近30日/累计/自定义）+ 导出报表 + 标题 + 页签（整体概览 / 财客&基客-会话辅助 / 托管-会话辅助 / 数金-质检 / 金投-质检）
 // 整体概览：5 个 KPI 卡片（悬停 ⓘ 展示计算口径）→ 气泡访问 PV/UV 趋势 + 触发→采纳转化链路趋势 → 各领域使用情况对比 → 各领域伴随触发量占比
 // 财客&基客-会话辅助：4 个 KPI 卡片 → 5 个伴随场景卡片 → 场景触发 VS 采纳 + 伴随触发趋势 → 场景伴随详细数据
 // 托管-会话辅助：4 个 KPI 卡片 → 5 个伴随应用（客户安抚/知识问答/进度查询/菜单伴随/文档伴随）→ 触发 VS 采纳 + 伴随触发趋势 → 详细数据
+// 数金-质检 / 金投-质检：仅质检伴随应用「合规质检」，保留卡片与相关统计（触发/采纳/采纳率/环比）
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useToast } from '../../contexts/ToastContext.jsx';
@@ -359,6 +360,13 @@ export function SessionAssistBoard() {
       name = '整体概览';
       header = ['渠道', '气泡PV', '气泡UV', '触发数', '采纳数', '采纳率'];
       rows = data.domainUsage.map((d) => [d.name, d.pv, d.uv, d.trigger, d.adopt, d.rate]);
+    } else if (tab === 'shujinQc' || tab === 'jintouQc') {
+      const d = data.qc[tab];
+      name = tabLabel;
+      header = ['伴随场景', '触发数', '采纳数', '采纳率', '环比', '触发占比'];
+      rows = d.scenarios.map((s) => [
+        s.name, s.trigger, s.adopt, s.rateText, s.delta, `${s.sharePct.toFixed(1)}%`,
+      ]);
     } else {
       const d = tab === 'hosted' ? data.hosted : data.customer;
       const colName = tab === 'hosted' ? '伴随应用' : '伴随场景';
@@ -388,6 +396,76 @@ export function SessionAssistBoard() {
     { label: '伴随采纳数', value: data.kpis.adoptText, color: C.purple, delta: data.kpis.adoptDelta, tip: KPI_TIPS.adopt },
     { label: '伴随采纳率', value: data.kpis.rateText, color: C.teal, delta: data.kpis.rateDelta, tip: KPI_TIPS.rate },
   ];
+
+  // ---- 质检页签（数金-质检 / 金投-质检）：仅质检伴随应用「合规质检」的卡片与相关统计 ----
+  const renderQcTab = (d) => {
+    const s = d.scenarios[0];
+    return (
+      <>
+        {/* 合规质检卡片（触发 / 采纳 / 采纳率） */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 14 }}>
+          <ScenarioCard s={s} />
+        </div>
+
+        {/* 场景触发 VS 采纳 */}
+        <div style={{ ...cardStyle, padding: '16px 20px 8px', marginTop: 16 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text2 }}>{tabLabel} — 场景触发 VS 采纳</div>
+          <div style={{ marginTop: 14 }}>
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                <Dot color={s.color} />
+                <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{s.name}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 12.5, color: s.hasRate ? C.orange : C.text4 }}>{s.hasRate ? s.rateText : '--'}</span>
+              </div>
+              {[['触发', s.trigger], ['采纳', s.adopt]].map(([lb, val]) => (
+                <div key={lb} style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 9 }}>
+                  <span style={{ width: 28, fontSize: 12, color: C.text3, flexShrink: 0 }}>{lb}</span>
+                  <div style={{ flex: 1, height: 10, borderRadius: 5, background: C.track, overflow: 'hidden' }}>
+                    {val > 0 && (
+                      <div style={{
+                        width: `${Math.max(4, Math.round((val / d.maxTrigger) * 100))}%`,
+                        height: '100%', borderRadius: 5, background: s.color,
+                      }} />
+                    )}
+                  </div>
+                  <span style={{ width: 42, textAlign: 'right', fontSize: 12.5, color: C.text2, flexShrink: 0 }}>{fmtNum(val)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* 场景伴随详细数据 */}
+        <div style={{ ...cardStyle, padding: '18px 22px 10px', marginTop: 16 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.text2, marginBottom: 10 }}>场景伴随详细数据</div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ borderBottom: `1px solid ${C.cardLine}` }}>
+                <th style={{ textAlign: 'left', padding: '11px 12px', fontWeight: 500, color: C.text2, width: '24%' }}>伴随场景</th>
+                {['触发数', '采纳数', '采纳率', '环比', '触发占比'].map((h) => (
+                  <th key={h} style={{ textAlign: 'center', padding: '11px 12px', fontWeight: 500, color: C.text2 }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr style={{ borderBottom: '1px solid #F4F5F7' }}>
+                <td style={{ padding: '15px 12px', color: C.text2 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                    <Dot color={s.color} />{s.name}
+                  </span>
+                </td>
+                <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>{fmtNum(s.trigger)}</td>
+                <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>{fmtNum(s.adopt)}</td>
+                <td style={{ padding: '15px 12px', textAlign: 'center', color: C.orange }}>{s.rateText}</td>
+                <td style={{ padding: '15px 12px', textAlign: 'center', color: s.hasRate ? (s.deltaUp ? C.red : C.green) : '#C2C7D0' }}>{s.delta}</td>
+                <td style={{ padding: '15px 12px', textAlign: 'center', color: C.text2 }}>{s.sharePct.toFixed(1)}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  };
 
   // ---- 场景页签（财客&基客 / 托管）区块渲染 ----
   const renderScenarioTab = (d, isHosted) => {
@@ -678,6 +756,8 @@ export function SessionAssistBoard() {
               ))}
             </div>
           </>
+        ) : (tab === 'shujinQc' || tab === 'jintouQc') ? (
+          renderQcTab(data.qc[tab])
         ) : tab === 'hosted' ? (
           renderScenarioTab(data.hosted, true)
         ) : (
