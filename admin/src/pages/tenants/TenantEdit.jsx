@@ -123,6 +123,8 @@ export function TenantEdit() {
   const { user } = useRole();
   const [faqTarget, setFaqTarget] = useState(null); // null=关闭；{}=新增；推荐问对象=修改
   const [faqDelTarget, setFaqDelTarget] = useState(null); // 待删除的推荐问
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false); // 管理分类弹窗
+  const [activeCategory, setActiveCategory] = useState('all'); // 推荐问分类筛选：all=全部
   const [form, setForm] = useState(() => {
     if (isEdit) {
       const t = tenants.find((x) => x.id === id);
@@ -158,6 +160,7 @@ export function TenantEdit() {
       recommendCount: 6,
       recommendMode: 'fixed',
       recommendLayout: 'bubble',
+      recommendCategories: [],
       recommendQuestions: [],
       hideNavMenus: [],
       status: '已上线',
@@ -182,6 +185,8 @@ export function TenantEdit() {
           recommendCount: t.recommendCount ?? 6,
           recommendMode: t.recommendMode || 'fixed',
           recommendLayout: t.recommendLayout || 'bubble',
+          recommendCategories: t.recommendCategories || [],
+          recommendQuestions: (t.recommendQuestions || []).map((q) => ({ ...q, categoryId: q.categoryId || '', createTime: q.createTime || q.updateTime || '' })),
           hideNavMenus: t.hideNavMenus || [],
         });
       }
@@ -199,6 +204,45 @@ export function TenantEdit() {
     (a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0)
       || String(b.createTime || '').localeCompare(String(a.createTime || ''))
   );
+  const categories = form.recommendCategories || [];
+  // 分类筛选：全部展示所有；具体分类仅展示归属该分类的推荐问
+  const filteredFaqs = activeCategory === 'all'
+    ? sortedFaqs
+    : sortedFaqs.filter((q) => q.categoryId === activeCategory);
+  const countByCategory = (cid) => faqs.filter((q) => q.categoryId === cid).length;
+  const addCategory = (name) => {
+    const n = name.trim();
+    if (!n) return false;
+    if (n.length > 12) { toast.error('分类名称最多 12 个字符'); return false; }
+    if (categories.length >= 8) { toast.error('最多添加 8 个分类'); return false; }
+    if (categories.some((c) => c.name === n)) { toast.error('分类名称已存在'); return false; }
+    setForm((f) => ({
+      ...f,
+      recommendCategories: [...(f.recommendCategories || []), { id: `RC${Date.now().toString(36)}`, name: n }],
+    }));
+    toast.success('分类已添加');
+    return true;
+  };
+  const renameCategory = (cid, name) => {
+    const n = name.trim();
+    if (!n) { toast.error('请输入分类名称'); return; }
+    if (n.length > 12) { toast.error('分类名称最多 12 个字符'); return; }
+    if (categories.some((c) => c.id !== cid && c.name === n)) { toast.error('分类名称已存在'); return; }
+    setForm((f) => ({
+      ...f,
+      recommendCategories: (f.recommendCategories || []).map((c) => (c.id === cid ? { ...c, name: n } : c)),
+    }));
+    toast.success('分类名称已修改');
+  };
+  const removeCategory = (cid) => {
+    if (faqs.some((q) => q.categoryId === cid)) {
+      toast.error('该分类下存在推荐问，不可删除');
+      return;
+    }
+    setForm((f) => ({ ...f, recommendCategories: (f.recommendCategories || []).filter((c) => c.id !== cid) }));
+    if (activeCategory === cid) setActiveCategory('all');
+    toast.success('分类已删除');
+  };
   const faqUpdater = user?.name || '管理员';
   const saveFaq = (q) => {
     const stamp = nowStamp();
@@ -693,10 +737,64 @@ export function TenantEdit() {
                     type="button"
                     className="btn btn-primary"
                     style={{ flexShrink: 0 }}
-                    onClick={() => setFaqTarget({})}
+                    onClick={() => setFaqTarget({ categoryId: activeCategory === 'all' ? '' : activeCategory })}
                   >
                     <Icon name="plus" size={14} />
                     新增推荐问
+                  </button>
+                </div>
+
+                {/* 分类筛选：全部 + 自定义分类 + 管理入口 */}
+                <div style={{
+                  display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6,
+                  marginBottom: 14, minHeight: 34,
+                }}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategory('all')}
+                    style={{
+                      height: 34, padding: '0 16px', borderRadius: 9, border: 'none',
+                      fontSize: 14, fontWeight: activeCategory === 'all' ? 600 : 400,
+                      background: activeCategory === 'all' ? '#EEF0F5' : 'transparent',
+                      color: activeCategory === 'all' ? '#1E3A5F' : '#4B5563',
+                      cursor: 'pointer', transition: 'all 0.15s',
+                    }}
+                  >
+                    全部
+                  </button>
+                  {categories.map((c) => {
+                    const active = activeCategory === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        data-category-tab={c.id}
+                        onClick={() => setActiveCategory(c.id)}
+                        style={{
+                          height: 34, padding: '0 12px', borderRadius: 9, border: 'none',
+                          fontSize: 14, fontWeight: active ? 600 : 400,
+                          background: active ? '#EEF0F5' : 'transparent',
+                          color: active ? '#1E3A5F' : '#4B5563',
+                          cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s',
+                        }}
+                      >
+                        {c.name} ({countByCategory(c.id)})
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    title="管理分类"
+                    onClick={() => setCategoryModalOpen(true)}
+                    style={{
+                      width: 30, height: 30, border: 'none', background: 'transparent',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                      cursor: 'pointer', color: '#6B7280', padding: 0, borderRadius: 6,
+                    }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
                   </button>
                 </div>
 
@@ -714,13 +812,13 @@ export function TenantEdit() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sortedFaqs.length === 0 ? (
+                      {filteredFaqs.length === 0 ? (
                         <tr>
                           <td colSpan={7}>
                             <Empty icon="💬" tip="暂无推荐问，点击右上角「新增推荐问」添加" />
                           </td>
                         </tr>
-                      ) : sortedFaqs.map((q) => (
+                      ) : filteredFaqs.map((q) => (
                         <tr key={q.id}>
                           <td style={{ fontSize: 13, color: '#1F2937' }}>{q.title}</td>
                           <td style={{ fontSize: 13, color: '#4B5563' }}>{q.sort ?? 0}</td>
@@ -776,11 +874,24 @@ export function TenantEdit() {
       {faqTarget && (
         <RecommendQuestionDialog
           initial={faqTarget}
+          categories={categories}
           onClose={() => setFaqTarget(null)}
           onSubmit={(q) => {
             saveFaq({ ...q, id: faqTarget.id });
             setFaqTarget(null);
           }}
+        />
+      )}
+
+      {/* 管理分类弹窗 */}
+      {categoryModalOpen && (
+        <CategoryManageDialog
+          categories={categories}
+          countByCategory={countByCategory}
+          onAdd={addCategory}
+          onRename={renameCategory}
+          onRemove={removeCategory}
+          onClose={() => setCategoryModalOpen(false)}
         />
       )}
 
@@ -797,13 +908,163 @@ export function TenantEdit() {
   );
 }
 
+// ========== 推荐问分类管理弹窗 ==========
+// 最多 8 个分类；分类名称最多 12 个字符；行内编辑；分类下存在推荐问时不可删除
+function CategoryManageDialog({ categories = [], countByCategory, onAdd, onRename, onRemove, onClose }) {
+  const [name, setName] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editName, setEditName] = useState('');
+  const full = categories.length >= 8;
+  const canAdd = !!name.trim() && !full;
+
+  const submitAdd = () => {
+    if (!canAdd) return;
+    if (onAdd(name)) setName('');
+  };
+
+  const startEdit = (c) => {
+    setEditingId(c.id);
+    setEditName(c.name);
+  };
+  const commitEdit = (c) => {
+    const n = editName.trim();
+    if (!n) return;
+    if (n !== c.name) onRename(c.id, n);
+    setEditingId(null);
+    setEditName('');
+  };
+
+  const iconBtn = {
+    width: 28, height: 28, border: 'none', background: 'transparent', padding: 0,
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+  };
+
+  return (
+    <Modal open title="管理分类" onClose={onClose} width={620}>
+      <div style={{ padding: '2px 0 4px' }}>
+        {/* 新增分类输入区 */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ position: 'relative', flex: 1 }}>
+            <input
+              className="input"
+              style={{ paddingRight: 62 }}
+              placeholder="请输入分类名称，12字以内"
+              maxLength={12}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') submitAdd(); }}
+            />
+            <span style={{
+              position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
+              fontSize: 12, color: '#9CA3AF', pointerEvents: 'none',
+            }}>
+              {name.length} / 12
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-default"
+            disabled={!canAdd}
+            onClick={submitAdd}
+            style={{ minWidth: 70, opacity: canAdd ? 1 : 0.55, cursor: canAdd ? 'pointer' : 'not-allowed' }}
+          >
+            添加
+          </button>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 18 }}>
+          <span style={{ fontSize: 12, color: '#9CA3AF' }}>分类名称最多 12 个字符</span>
+          <span style={{ fontSize: 12, color: full ? '#EF4444' : '#9CA3AF' }}>{categories.length}/8</span>
+        </div>
+
+        <div style={{ borderTop: '1px solid #F0F1F3', paddingTop: 16 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: '#1F2937', marginBottom: 4 }}>已添加分类</div>
+          {categories.length === 0 ? (
+            <div style={{ padding: '28px 0', textAlign: 'center', fontSize: 12.5, color: '#9CA3AF' }}>
+              暂无分类，可在上方输入分类名称后点击「添加」
+            </div>
+          ) : categories.map((c) => {
+            const used = countByCategory(c.id) > 0;
+            const editing = editingId === c.id;
+            return (
+              <div
+                key={c.id}
+                data-cat-row={c.id}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, minHeight: 52,
+                  borderBottom: '1px solid #F0F1F3',
+                }}
+              >
+                {editing ? (
+                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      className="input"
+                      autoFocus
+                      maxLength={12}
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commitEdit(c);
+                        if (e.key === 'Escape') { setEditingId(null); setEditName(''); }
+                      }}
+                      style={{ height: 32, maxWidth: 240 }}
+                    />
+                    <button type="button" style={{ ...iconBtn, color: '#22C55E' }} title="保存" onClick={() => commitEdit(c)}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+                    </button>
+                    <button type="button" style={{ ...iconBtn, color: '#9CA3AF' }} title="取消" onClick={() => { setEditingId(null); setEditName(''); }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ flex: 1, fontSize: 14, color: '#1F2937', display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {c.name}
+                    <span style={{ fontSize: 12, color: '#9CA3AF' }}>{countByCategory(c.id)} 条推荐问</span>
+                  </div>
+                )}
+                {!editing && (
+                  <>
+                    <button
+                      type="button"
+                      title="编辑分类名称"
+                      data-cat-edit={c.id}
+                      style={{ ...iconBtn, color: '#374151' }}
+                      onClick={() => startEdit(c)}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      title={used ? '该分类下存在推荐问，不可删除' : '删除分类'}
+                      data-cat-del={c.id}
+                      style={{ ...iconBtn, color: used ? '#D1D5DB' : '#EF4444', cursor: used ? 'not-allowed' : 'pointer' }}
+                      onClick={() => onRemove(c.id)}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ========== 推荐问：新增 / 修改弹窗 ==========
-function RecommendQuestionDialog({ initial, onClose, onSubmit }) {
+function RecommendQuestionDialog({ initial, categories = [], onClose, onSubmit }) {
   const isEdit = !!initial?.id;
   const [title, setTitle] = useState(initial?.title || '');
   const [sort, setSort] = useState(initial?.sort ?? 0);
   const [enabled, setEnabled] = useState(isEdit ? !!initial.enabled : true);
   const [always, setAlways] = useState(!!initial?.always);
+  const [categoryId, setCategoryId] = useState(initial?.categoryId || '');
   const toast = useToast();
 
   const submit = () => {
@@ -816,6 +1077,7 @@ function RecommendQuestionDialog({ initial, onClose, onSubmit }) {
       sort: Number(sort) || 0,
       enabled,
       always,
+      categoryId,
     });
   };
 
@@ -850,6 +1112,19 @@ function RecommendQuestionDialog({ initial, onClose, onSubmit }) {
               {title.length} / 200
             </span>
           </div>
+        </FaqRow>
+        <FaqRow label="所属分类">
+          <select
+            className="select"
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            style={{ maxWidth: 260 }}
+          >
+            <option value="">未分类</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
         </FaqRow>
         <FaqRow label="排序" tip="数值越小越靠前；排序序号相同时，最新添加的排在前面">
           <input
