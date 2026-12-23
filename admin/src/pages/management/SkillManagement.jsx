@@ -1223,6 +1223,115 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
 }
 
 // ========== 添加/编辑技能弹窗 ==========
+// 从上传压缩包内容字段解析 zip 文件名（如「个股诊断_V1.zip (86.4 KB)」→ 个股诊断_V1.zip）
+function archiveNameOf(skillContent, fallbackName) {
+  const raw = String(skillContent || '').replace(/^\[已上传压缩包\]\s*/, '').trim();
+  const m = raw.match(/^(.+?\.zip)/i);
+  if (m) return m[1];
+  const cleaned = raw.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  return cleaned || `${fallbackName || 'skill'}.zip`;
+}
+
+// 文件大小展示（KB）
+function fileSizeKb(text) {
+  const bytes = new Blob([String(text || '')]).size;
+  const kb = bytes / 1024;
+  return `${(kb < 1 ? Math.max(kb, 0.1) : kb).toFixed(2)} KB`;
+}
+
+// 在线编辑创建的技能：技能包视图仅展示 skill.md 单个文件卡片
+function SkillSingleFileCard({ skillMd }) {
+  return (
+    <div style={{
+      border: '1px solid #E5E7EB', borderRadius: 12, background: '#fff',
+      padding: '20px 22px', display: 'flex', alignItems: 'center', gap: 10,
+      minHeight: 78,
+    }}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <path d="M14 2v6h6" />
+      </svg>
+      <span style={{ fontSize: 14, color: '#4B5563', flex: 1 }}>SKILL.md</span>
+      <span style={{ fontSize: 13, color: '#6B7280', whiteSpace: 'nowrap' }}>{fileSizeKb(skillMd)}</span>
+    </div>
+  );
+}
+
+// 上传技能包创建的技能：左侧压缩包文件名 + 右侧压缩包目录（可展开/收起）
+const SKILL_PACKAGE_DIRS = [
+  'distribution-analysis',
+  'segment-size',
+  'metadata-search',
+  'scenario-analysis',
+  'trend-analysis',
+  'cross-analysis',
+];
+function SkillPackagePreview({ fileName, skillMd }) {
+  const [expanded, setExpanded] = useState({});
+  const toggle = (dir) => setExpanded((m) => ({ ...m, [dir]: !m[dir] }));
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'stretch' }}>
+      {/* 压缩包文件卡片 */}
+      <div style={{
+        border: '1px dashed #D9DDE3', borderRadius: 4, background: '#FAFAFB',
+        minHeight: 176, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+        padding: 16,
+      }}>
+        <span style={{ fontSize: 14, color: '#6B7280', wordBreak: 'break-all' }}>{fileName}</span>
+        <span style={{ fontSize: 15, color: '#9CA3AF', lineHeight: 1 }}>×</span>
+      </div>
+
+      {/* 压缩包目录树 */}
+      <div style={{
+        border: '1px solid #E5E7EB', borderRadius: 12, background: '#fff',
+        padding: '14px 18px', minHeight: 176,
+      }}>
+        {SKILL_PACKAGE_DIRS.map((dir) => {
+          const open = !!expanded[dir];
+          return (
+            <div key={dir}>
+              <div
+                role="button"
+                title={open ? '收起目录' : '展开目录'}
+                onClick={() => toggle(dir)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, height: 32,
+                  cursor: 'pointer', userSelect: 'none',
+                }}
+              >
+                <span style={{
+                  width: 15, height: 15, border: '1px solid #6B7280', borderRadius: 2,
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 12, color: '#4B5563', lineHeight: 1, flexShrink: 0,
+                }}>{open ? '−' : '+'}</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8B33D" strokeWidth="1.7" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+                </svg>
+                <span style={{ fontSize: 13.5, color: '#4B5563' }}>{dir}</span>
+              </div>
+              {open && (
+                <div style={{ paddingLeft: 47, fontSize: 12, color: '#6B7280', lineHeight: '24px' }}>
+                  <div>index.md</div>
+                  <div>config.json</div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {/* 根目录 SKILL.md */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 32 }}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginLeft: 23 }}>
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <path d="M14 2v6h6" />
+          </svg>
+          <span style={{ fontSize: 13.5, color: '#4B5563', flex: 1 }}>SKILL.md</span>
+          <span style={{ fontSize: 13, color: '#6B7280', whiteSpace: 'nowrap' }}>{fileSizeKb(skillMd)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
   const { user } = useRole();
   const { tenants, mcps } = useStore();
@@ -1261,6 +1370,11 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
     editMode: isEditInitial ? (initEnabled?.editMode || 'online') : (initial?.editMode || 'upload'),
     skillContent: isEditInitial ? (initEnabled?.skillContent || '') : (initial?.skillContent || ''),
   }));
+
+  // 编辑/查看技能时的文件展示方式：在线创建默认「skill技能详情」，上传压缩包默认「技能包文件」
+  const [lockedFileView, setLockedFileView] = useState(
+    (initEnabled?.editMode || initial?.editMode) === 'upload' ? 'package' : 'detail'
+  );
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -1590,32 +1704,55 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
                 />
               </Field>
 
-              {/* 技能创建方式：上传压缩包模式 / 在线编辑模式
+              {/* 技能创建方式（新建可编辑）/ 技能文件信息（编辑时只读查看，可切换文件视图）
                   编辑/查看技能时右侧灰色展示当前启用版本号（如 V2）；版本信息统一在「版本管理」中维护 */}
-              <Field label="技能创建方式" full>
+              <Field label={contentLocked && !isNewSkill ? '技能文件信息' : '技能创建方式'} full>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
-                  {[
-                    { k: 'upload', label: '上传压缩包模式' },
-                    { k: 'online', label: '在线编辑模式' },
-                  ].map((m) => (
-                    <label
-                      key={m.k}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 8, fontSize: 13,
-                        color: '#4B5563', cursor: contentLocked ? 'default' : 'pointer',
-                      }}
-                    >
-                      <input
-                        type="radio"
-                        name="skill-create-mode"
-                        checked={form.editMode === m.k}
-                        onChange={() => set('editMode', m.k)}
-                        disabled={contentLocked}
-                        style={{ width: 15, height: 15, margin: 0, accentColor: '#E89E57', cursor: contentLocked ? 'default' : 'pointer' }}
-                      />
-                      <span>{m.label}</span>
-                    </label>
-                  ))}
+                  {contentLocked && !isNewSkill ? (
+                    [
+                      { k: 'package', label: '技能包文件' },
+                      { k: 'detail', label: 'skill技能详情' },
+                    ].map((m) => (
+                      <label
+                        key={m.k}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 8, fontSize: 13,
+                          color: '#4B5563', cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="radio"
+                          name="skill-file-view"
+                          checked={lockedFileView === m.k}
+                          onChange={() => setLockedFileView(m.k)}
+                          style={{ width: 15, height: 15, margin: 0, accentColor: '#E89E57', cursor: 'pointer' }}
+                        />
+                        <span>{m.label}</span>
+                      </label>
+                    ))
+                  ) : (
+                    [
+                      { k: 'upload', label: '上传压缩包模式' },
+                      { k: 'online', label: '在线编辑模式' },
+                    ].map((m) => (
+                      <label
+                        key={m.k}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 8, fontSize: 13,
+                          color: '#4B5563', cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="radio"
+                          name="skill-create-mode"
+                          checked={form.editMode === m.k}
+                          onChange={() => set('editMode', m.k)}
+                          style={{ width: 15, height: 15, margin: 0, accentColor: '#E89E57', cursor: 'pointer' }}
+                        />
+                        <span>{m.label}</span>
+                      </label>
+                    ))
+                  )}
                   {!isNewSkill && (
                     <span style={{ marginLeft: 'auto', fontSize: 13, color: '#9CA3AF', whiteSpace: 'nowrap' }}>
                       当前启用版本：{currentEnabledVersion}
@@ -1639,28 +1776,20 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
                         该技能由 Agenthub 同步，仅可查看技能相关信息，不可编辑
                       </div>
                     )}
-                    {form.editMode === 'upload' && (
-                      <div style={{
-                        border: '1px solid #EDEFF2', borderRadius: 4, background: '#FCFCFD',
-                        minHeight: 76, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        flexDirection: 'column', gap: 6, padding: 14, marginBottom: 14,
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <Icon name="doc" size={20} color="#E89E57" />
-                          <span style={{ fontSize: 13, color: '#4B5563' }}>
-                            {form.skillContent && form.skillContent.startsWith('[已上传压缩包]')
-                              ? form.skillContent.replace('[已上传压缩包] ', '')
-                              : '未上传压缩包'}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: 12, color: '#9CA3AF' }}>skill.md（只读查看）</div>
-                      </div>
+                    {lockedFileView === 'detail' ? (
+                      <MarkdownEditor
+                        value={lockedSkillMd}
+                        onChange={(v) => set('skillContent', v)}
+                        readOnly
+                      />
+                    ) : form.editMode === 'upload' ? (
+                      <SkillPackagePreview
+                        fileName={archiveNameOf(form.skillContent, form.name)}
+                        skillMd={lockedSkillMd}
+                      />
+                    ) : (
+                      <SkillSingleFileCard skillMd={lockedSkillMd} />
                     )}
-                    <MarkdownEditor
-                      value={lockedSkillMd}
-                      onChange={(v) => set('skillContent', v)}
-                      readOnly
-                    />
                   </div>
                 ) : form.editMode === 'upload' ? (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, alignItems: 'stretch' }}>
