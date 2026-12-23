@@ -1709,27 +1709,34 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
               <Field label={contentLocked && !isNewSkill ? '技能文件信息' : '技能创建方式'} full>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
                   {contentLocked && !isNewSkill ? (
-                    [
-                      { k: 'package', label: '技能包文件' },
-                      { k: 'detail', label: 'skill技能详情' },
-                    ].map((m) => (
-                      <label
-                        key={m.k}
-                        style={{
-                          display: 'flex', alignItems: 'center', gap: 8, fontSize: 13,
-                          color: '#4B5563', cursor: 'pointer',
-                        }}
-                      >
-                        <input
-                          type="radio"
-                          name="skill-file-view"
-                          checked={lockedFileView === m.k}
-                          onChange={() => setLockedFileView(m.k)}
-                          style={{ width: 15, height: 15, margin: 0, accentColor: '#E89E57', cursor: 'pointer' }}
-                        />
-                        <span>{m.label}</span>
-                      </label>
-                    ))
+                    /* 标签按钮切换：样式与分类标签导航一致 */
+                    <div role="tablist" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {[
+                        { k: 'package', label: '技能包文件' },
+                        { k: 'detail', label: 'skill技能详情' },
+                      ].map((m) => {
+                        const active = lockedFileView === m.k;
+                        return (
+                          <button
+                            key={m.k}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            data-file-view={m.k}
+                            onClick={() => setLockedFileView(m.k)}
+                            style={{
+                              height: 32, padding: '0 14px', borderRadius: 9, border: 'none',
+                              fontSize: 13, fontWeight: active ? 600 : 400,
+                              background: active ? '#EEF0F5' : 'transparent',
+                              color: active ? '#1E3A5F' : '#4B5563',
+                              cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s',
+                            }}
+                          >
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   ) : (
                     [
                       { k: 'upload', label: '上传压缩包模式' },
