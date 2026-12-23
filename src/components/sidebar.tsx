@@ -227,7 +227,7 @@ export default function Sidebar() {
                               strokeWidth={1.7}
                             />
                           )}
-                          <span className="text-ink min-w-0 flex-1 truncate text-[12px] leading-[22px]">
+                          <span className="text-ink min-w-0 truncate text-[12px] leading-[22px]">
                             {group.title}
                           </span>
                           <ChevronRight
@@ -238,7 +238,7 @@ export default function Sidebar() {
                             strokeWidth={1.8}
                           />
                           {latestTime ? (
-                            <span className="text-sub shrink-0 text-[12px] leading-[22px] transition-opacity group-hover/automation-header:opacity-0 group-focus-within/automation-header:opacity-0">
+                            <span className="text-sub ml-auto shrink-0 text-[12px] leading-[22px] transition-opacity group-hover/automation-header:opacity-0 group-focus-within/automation-header:opacity-0">
                               {latestTime}
                             </span>
                           ) : null}
