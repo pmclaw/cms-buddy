@@ -183,7 +183,7 @@ export function MCPManagement() {
             )}
             <input
               className="input"
-              placeholder="MCP 服务名称"
+              placeholder="输入MCP信息搜索"
               value={keyword}
               onChange={(e) => { setKeyword(e.target.value); setPage(1); }}
               style={{ maxWidth: 240 }}
