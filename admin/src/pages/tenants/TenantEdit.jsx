@@ -979,13 +979,11 @@ function CategoryManageDialog({ categories = [], countByCategory, onAdd, onRenam
             添加
           </button>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 18 }}>
-          <span style={{ fontSize: 12, color: '#9CA3AF' }}>分类名称最多 12 个字符</span>
-          <span style={{ fontSize: 12, color: full ? '#EF4444' : '#9CA3AF' }}>{categories.length}/8</span>
-        </div>
-
-        <div style={{ borderTop: '1px solid #F0F1F3', paddingTop: 16 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#1F2937', marginBottom: 4 }}>已添加分类</div>
+        <div style={{ borderTop: '1px solid #F0F1F3', paddingTop: 16, marginTop: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span style={{ fontSize: 14, fontWeight: 600, color: '#1F2937' }}>已添加分类</span>
+            <span style={{ fontSize: 12, color: full ? '#EF4444' : '#9CA3AF' }}>{categories.length}/8</span>
+          </div>
           {categories.length === 0 ? (
             <div style={{ padding: '28px 0', textAlign: 'center', fontSize: 12.5, color: '#9CA3AF' }}>
               暂无分类，可在上方输入分类名称后点击「添加」
