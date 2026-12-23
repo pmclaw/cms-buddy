@@ -1,6 +1,6 @@
 import React from 'react';
 
-export function Modal({ open, title, children, footer, onClose, width = 'normal' }) {
+export function Modal({ open, title, children, footer, onClose, width = 'normal', headerExtra }) {
   if (!open) return null;
   const isCustom = typeof width === 'number';
   const widthClass = isCustom ? '' : width === 'wide' ? 'wide' : width === 'xwide' ? 'xwide' : '';
@@ -9,7 +9,10 @@ export function Modal({ open, title, children, footer, onClose, width = 'normal'
       <div className={`modal ${widthClass}`} style={isCustom ? { width } : undefined}>
         <div className="modal-header">
           <h3>{title}</h3>
-          <button className="close" onClick={onClose} aria-label="关闭">×</button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {headerExtra}
+            <button className="close" onClick={onClose} aria-label="关闭">×</button>
+          </div>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-footer">{footer}</div>}

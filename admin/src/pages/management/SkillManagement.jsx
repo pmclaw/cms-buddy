@@ -29,17 +29,37 @@ const nowStr = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-// 技能版本：兜底生成初始版本（历史数据无 versions 时，默认启用 V1.0.0）
+// 版本号：自增长序号 V1、V2、V3…
+const versionSeq = (no) => {
+  const m = /^v\s*(\d+)/i.exec(String(no || '').trim());
+  return m ? Number(m[1]) : 0;
+};
+const nextVersionNo = (versions) => `V${(versions || []).reduce((m, v) => Math.max(m, versionSeq(v.versionNo)), 0) + 1}`;
+// 版本创建时间（兼容旧字段 updateTime）
+const versionCreateTime = (v) => v?.createTime || v?.updateTime || '—';
+
+// 技能 skill.md 文本：在线编辑版本取编辑内容；上传压缩包版本取压缩包内文档原文，缺失时按技能信息兜底生成（仅用于查看/下载）
+function skillMdOf(skill, v) {
+  if (v?.skillMd) return v.skillMd;
+  const raw = v?.skillContent || '';
+  if (raw && !raw.startsWith('[已上传压缩包]')) return raw;
+  const name = skill?.name || '技能';
+  return `# ${name}\n\n${skill?.desc || ''}\n\n## 调用示例\n\n\`\`\`\n用户输入：...\n技能响应：...\n\`\`\`\n`;
+}
+
+// 技能版本：兜底生成初始版本（历史数据无 versions 时，默认启用 V1）
 function versionsOf(skill) {
   if (Array.isArray(skill?.versions) && skill.versions.length) return skill.versions;
+  const ts = skill?.updateTime || nowStr();
   return [{
-    id: `${skill?.id || 'skill'}-v100`,
-    versionNo: skill?.version ? String(skill.version).toUpperCase() : 'V1.0.0',
+    id: `${skill?.id || 'skill'}-v1`,
+    versionNo: 'V1',
     note: '初始版本',
     creator: skill?.creator || '系统管理员',
-    updateTime: skill?.updateTime || nowStr(),
+    createTime: ts,
+    updateTime: ts,
     enabled: true,
-    editMode: skill?.editMode || 'upload',
+    editMode: skill?.editMode || 'online',
     skillContent: skill?.skillContent || '',
   }];
 }
@@ -225,20 +245,20 @@ export function SkillManagement() {
 
   const handleSubmit = (form) => {
     if (!editing?.id) {
-      // 新增技能：以表单中填写的版本号创建初始版本，且默认启用
-      const versionNo = String(form.versionNo || '').trim() || 'V1.0.0';
-      const ts = form.updateTime || nowStr();
+      // 新增技能：版本号按自增长序号自动命名（初始版本 V1，默认启用），不再由用户维护版本信息
+      const ts = nowStr();
       const initialVersion = {
         id: `v-${Date.now()}`,
-        versionNo,
+        versionNo: 'V1',
         note: '初始版本',
         creator: form.creator || '系统管理员',
+        createTime: ts,
         updateTime: ts,
         enabled: true,
         editMode: form.editMode || 'upload',
         skillContent: form.skillContent || '',
       };
-      upsertSkill({ ...form, version: versionNo, versions: [initialVersion] });
+      upsertSkill({ ...form, version: 'V1', versions: [initialVersion] });
       toast.success('添加成功');
       setEditing(null);
       return;
@@ -867,15 +887,16 @@ function fmtFileSize(size) {
 }
 
 // ========== 版本管理弹窗 ==========
-// 列表：展示同一技能的全部版本，始终仅有一个版本启用（radio 单选切换）
-// 右上角「添加新版本」/ 行内「编辑」→ 在当前弹窗内切换至版本编辑页（版本号、版本说明、技能创建方式）
+// 列表：展示同一技能的全部版本，版本号自增长 V1、V2、V3…，始终仅有一个版本启用（radio 单选切换）
+// 操作：下载技能 / 复制（仅在线编辑模式，基于当前版本复制修改后提交为新版本）/ 删除
+// 右上角「添加新版本」→ 在当前弹窗内切换至添加新版本页（版本号自动生成，不展示）
 function SkillVersionDialog({ skill, onClose, onUpdate }) {
   const { user } = useRole();
   const toast = useToast();
   const versions = useMemo(() => versionsOf(skill), [skill]);
   const [view, setView] = useState('list'); // list | form
-  const [editTarget, setEditTarget] = useState(null); // 正在编辑的版本；null 表示添加新版本
-  const [form, setForm] = useState({ versionNo: '', note: '', editMode: 'upload', skillContent: '' });
+  const [copySource, setCopySource] = useState(null); // 正在基于哪个版本复制（null 表示全新添加）
+  const [form, setForm] = useState({ note: '', editMode: 'upload', skillContent: '' });
   const [confirmDel, setConfirmDel] = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -888,59 +909,58 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
   };
 
   const openNew = () => {
-    setEditTarget(null);
-    setForm({ versionNo: '', note: '', editMode: 'upload', skillContent: '' });
+    setCopySource(null);
+    setForm({ note: '', editMode: 'upload', skillContent: '' });
     setView('form');
   };
 
-  const openEdit = (v) => {
-    setEditTarget(v);
+  // 复制：仅在线编辑模式的版本提供；带入该版本内容，可在新版本中修改后提交
+  const openCopy = (v) => {
+    setCopySource(v);
     setForm({
-      versionNo: v.versionNo || '',
-      note: v.note || '',
-      editMode: v.editMode || 'upload',
-      skillContent: v.skillContent || '',
+      note: `基于 ${v.versionNo} 复制`,
+      editMode: 'online',
+      skillContent: v.skillContent || skillMdOf(skill, v),
     });
     setView('form');
   };
 
-  const submitVersion = () => {
-    const versionNo = String(form.versionNo || '').trim();
-    if (!versionNo) {
-      toast.error('请输入版本号');
-      return;
-    }
-    if (versions.some((v) => String(v.versionNo || '').toLowerCase() === versionNo.toLowerCase() && v.id !== editTarget?.id)) {
-      toast.error(`版本号 ${versionNo} 已存在，请使用新的版本号`);
-      return;
-    }
-    const ts = nowStr();
-    if (editTarget) {
-      const next = versions.map((v) => (v.id === editTarget.id ? {
-        ...v,
-        versionNo,
-        note: String(form.note || '').trim(),
-        editMode: form.editMode,
-        skillContent: form.skillContent || '',
-        updateTime: ts,
-      } : v));
-      onUpdate({ versions: next, ...(editTarget.enabled ? { version: versionNo } : {}), updateTime: ts });
-      toast.success(`版本 ${versionNo} 已更新`);
-    } else {
-      const nv = {
-        id: `${skill.id}-v-${Date.now()}`,
-        versionNo,
-        note: String(form.note || '').trim(),
-        creator: user?.fullName || '系统管理员',
-        updateTime: ts,
-        enabled: false,
-        editMode: form.editMode,
-        skillContent: form.skillContent || '',
-      };
-      onUpdate({ versions: [nv, ...versions], updateTime: ts });
-      toast.success(`新版本 ${versionNo} 已添加`);
-    }
+  const backToList = () => {
+    setCopySource(null);
     setView('list');
+  };
+
+  const submitVersion = () => {
+    // 版本号自增长生成（V1、V2、V3…）
+    const versionNo = nextVersionNo(versions);
+    const ts = nowStr();
+    const nv = {
+      id: `${skill.id}-v-${Date.now()}`,
+      versionNo,
+      note: String(form.note || '').trim(),
+      creator: user?.fullName || '系统管理员',
+      createTime: ts,
+      updateTime: ts,
+      enabled: false,
+      editMode: form.editMode,
+      skillContent: form.skillContent || '',
+    };
+    onUpdate({ versions: [nv, ...versions], updateTime: ts });
+    toast.success(`新版本 ${versionNo} 已添加`);
+    setCopySource(null);
+    setView('list');
+  };
+
+  // 下载技能：按当前版本内容导出 skill.md
+  const downloadVersion = (v) => {
+    const md = skillMdOf(skill, v);
+    const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${skill.name}_${v.versionNo}_skill.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`已下载 ${v.versionNo} 的 skill.md`);
   };
 
   const requestDelete = (v) => {
@@ -973,14 +993,26 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
     <button className="btn btn-default" onClick={onClose}>关闭</button>
   ) : (
     <>
-      <button className="btn btn-default" onClick={() => { setEditTarget(null); setView('list'); }}>取消</button>
+      <button className="btn btn-default" onClick={backToList}>取消</button>
       <button className="btn btn-primary" onClick={submitVersion}>确认</button>
     </>
   );
 
   return (
     <>
-      <Modal open title={skill.name} onClose={onClose} width={920} footer={footer}>
+      <Modal
+        open
+        title={view === 'list' ? skill.name : (copySource ? `复制版本 ${copySource.versionNo}` : '添加新版本')}
+        onClose={onClose}
+        width={920}
+        footer={footer}
+        headerExtra={view === 'form' ? (
+          <span
+            onClick={backToList}
+            style={{ fontSize: 13, color: '#6B7280', cursor: 'pointer', marginRight: 4 }}
+          >返回</span>
+        ) : null}
+      >
         {view === 'list' ? (
           <div>
             {/* 顶部：版本数量说明 + 右上角「添加新版本」 */}
@@ -1001,12 +1033,12 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
               <table className="table" style={{ margin: 0 }}>
                 <thead>
                   <tr>
-                    <th width={130}>版本号</th>
+                    <th width={100}>版本号</th>
                     <th width={130}>当前启用版本</th>
                     <th>版本说明</th>
-                    <th width={90}>创建人</th>
-                    <th width={150}>更新时间</th>
-                    <th width={120}>操作</th>
+                    <th width={130}>创建人</th>
+                    <th width={150}>创建时间</th>
+                    <th width={200}>操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1031,14 +1063,20 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
                       <td style={{ fontSize: 12.5, color: '#6B7280', lineHeight: 1.7 }}>
                         {v.note || <span style={{ color: '#C2C7D0' }}>—</span>}
                       </td>
-                      <td style={{ fontSize: 12, color: '#6B7280' }}>{v.creator || '—'}</td>
-                      <td style={{ fontSize: 12, color: '#9CA3AF' }}>{v.updateTime || '—'}</td>
+                      <td style={{ fontSize: 12, color: '#6B7280', whiteSpace: 'nowrap' }}>{v.creator || '—'}</td>
+                      <td style={{ fontSize: 12, color: '#9CA3AF' }}>{versionCreateTime(v)}</td>
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, whiteSpace: 'nowrap' }}>
                           <span
                             style={{ fontSize: 13, color: '#1677FF', cursor: 'pointer' }}
-                            onClick={() => openEdit(v)}
-                          >编辑</span>
+                            onClick={() => downloadVersion(v)}
+                          >下载技能</span>
+                          {v.editMode === 'online' && (
+                            <span
+                              style={{ fontSize: 13, color: '#1677FF', cursor: 'pointer' }}
+                              onClick={() => openCopy(v)}
+                            >复制</span>
+                          )}
                           <span
                             style={{ fontSize: 13, color: '#EF4444', cursor: 'pointer' }}
                             onClick={() => requestDelete(v)}
@@ -1060,29 +1098,7 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
           </div>
         ) : (
           <div>
-            {/* 返回版本列表 + 当前页面标题 */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
-              <span
-                style={{ fontSize: 13, color: '#6B7280', cursor: 'pointer' }}
-                onClick={() => { setEditTarget(null); setView('list'); }}
-              >← 返回版本列表</span>
-              <span style={{ color: '#D1D5DB' }}>/</span>
-              <span style={{ fontSize: 14, fontWeight: 600, color: '#1F2937' }}>
-                {editTarget ? `编辑版本 ${editTarget.versionNo}` : '添加新版本'}
-              </span>
-            </div>
-
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <Field label="版本号" required>
-                <input
-                  className="input"
-                  value={form.versionNo}
-                  placeholder="如：V1.1.0"
-                  onChange={(e) => set('versionNo', e.target.value)}
-                  style={{ maxWidth: 320 }}
-                />
-              </Field>
-
               <Field label="版本说明">
                 <CounterTextarea
                   value={form.note}
@@ -1205,6 +1221,10 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
   const ownedTenants = isPlatform
     ? []
     : tenants.filter((t) => (user.managedTenants || [user.tenantId]).includes(t.id));
+  // 当前启用版本（编辑技能时展示其版本号与只读 skill.md 内容；更新统一通过版本管理）
+  const initVersions = versionsOf(initial);
+  const initEnabled = initVersions.find((v) => v.enabled) || initVersions[0] || null;
+  const isEditInitial = !!initial?.id && !initial?.__copy;
   const [form, setForm] = useState(() => ({
     enabled: true,
     openScope: 'all',
@@ -1214,11 +1234,6 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
     creator: user.fullName || '系统管理员',
     creatorTenant: user.tenantId || null,
     icon: '',
-    // 新建技能时必填的初始版本号；版本管理弹窗中新建版本时同样使用该字段
-    versionNo: '',
-    // 新建技能默认「上传压缩包模式」；编辑存量技能（内容为在线编写）默认「在线编辑模式」
-    editMode: initial?.editMode || (initial?.id ? 'online' : 'upload'),
-    skillContent: '',
     businessOwner: '',
     cloudCompute: '',
     complianceNote: '',
@@ -1231,6 +1246,10 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
     allowSysAuth: true,
     welcome: '',
     ...initial,
+    // 版本号由系统自增长维护（V1、V2、V3…），表单不再维护版本信息
+    // 新建技能默认「上传压缩包模式」；编辑/查看存量技能按其当前启用版本的创建方式展示
+    editMode: isEditInitial ? (initEnabled?.editMode || 'online') : (initial?.editMode || 'upload'),
+    skillContent: isEditInitial ? (initEnabled?.skillContent || '') : (initial?.skillContent || ''),
   }));
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -1244,10 +1263,9 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
   const isEdit = !!initial?.id && !initial?.__copy;
   // 新增/复制技能：需要填写初始版本号；编辑/查看存量技能：仅展示当前启用版本
   const isNewSkill = !isEdit;
-  const currentEnabledVersion = useMemo(() => {
-    const list = versionsOf(initial);
-    return (list.find((v) => v.enabled) || list[0])?.versionNo || 'V1.0.0';
-  }, [initial]);
+  const currentEnabledVersion = initEnabled?.versionNo || 'V1';
+  // 编辑/查看/Agenthub 技能：技能内容只读（含上传区不可重新上传、在线编辑器不可编辑），更新统一走「版本管理」
+  const contentLocked = readOnly || isEdit || isSkillhub;
   // Agenthub 技能仓库：按更新时间倒序，最新的排在最前
   const agenthubSkills = useMemo(
     () => [...agenthubSyncedSkills].sort(
@@ -1359,11 +1377,6 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
         return false;
       }
     }
-    // 新增技能时，初始版本号为必填项
-    if (isNewSkill && !String(form.versionNo || '').trim()) {
-      toast.error('请输入版本号');
-      return false;
-    }
     // 用户自定义的来源渠道 / 业务归属方写入字典
     if (form.source) addDictItem(platformSources, form.source);
     if (form.businessOwner) addDictItem(businessOwners, form.businessOwner);
@@ -1374,6 +1387,14 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
     });
     return true;
   };
+
+  // 只读展示的 skill.md 内容：在线编辑取当前内容；上传压缩包取包内文档原文（缺省按技能信息兜底）
+  const lockedSkillMd = form.editMode === 'upload'
+    ? skillMdOf(
+      { name: initial?.name || form.name, desc: initial?.desc || form.desc },
+      initEnabled || { skillContent: form.skillContent }
+    )
+    : (form.skillContent || '');
 
   return (
     <Modal
@@ -1560,7 +1581,7 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
               </Field>
 
               {/* 技能创建方式：上传压缩包模式 / 在线编辑模式
-                  同一行最右侧：新增时填写必填「版本号」；编辑时以灰色字体展示当前启用版本 */}
+                  编辑/查看技能时右侧灰色展示当前启用版本号（如 V2）；版本信息统一在「版本管理」中维护 */}
               <Field label="技能创建方式" full>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
                   {[
@@ -1571,7 +1592,7 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
                       key={m.k}
                       style={{
                         display: 'flex', alignItems: 'center', gap: 8, fontSize: 13,
-                        color: '#4B5563', cursor: readOnly ? 'default' : 'pointer',
+                        color: '#4B5563', cursor: contentLocked ? 'default' : 'pointer',
                       }}
                     >
                       <input
@@ -1579,43 +1600,74 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
                         name="skill-create-mode"
                         checked={form.editMode === m.k}
                         onChange={() => set('editMode', m.k)}
-                        disabled={readOnly}
-                        style={{ width: 15, height: 15, margin: 0, accentColor: '#E89E57', cursor: readOnly ? 'default' : 'pointer' }}
+                        disabled={contentLocked}
+                        style={{ width: 15, height: 15, margin: 0, accentColor: '#E89E57', cursor: contentLocked ? 'default' : 'pointer' }}
                       />
                       <span>{m.label}</span>
                     </label>
                   ))}
-                  {isNewSkill ? (
-                    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                      <span style={{ fontSize: 13, color: '#4B5563', whiteSpace: 'nowrap' }}>
-                        <span style={{ color: '#EF4444', marginRight: 3 }}>*</span>版本号
-                      </span>
-                      <input
-                        className="input"
-                        value={form.versionNo || ''}
-                        placeholder="如：V1.1.0"
-                        onChange={(e) => set('versionNo', e.target.value)}
-                        disabled={readOnly}
-                        style={{ width: 170 }}
-                      />
-                    </div>
-                  ) : (
+                  {!isNewSkill && (
                     <span style={{ marginLeft: 'auto', fontSize: 13, color: '#9CA3AF', whiteSpace: 'nowrap' }}>
-                      当前启用版本：{currentEnabledVersion}
+                      {currentEnabledVersion}
                     </span>
                   )}
                 </div>
               </Field>
 
-              {/* 上传压缩包：左侧拖拽/点击上传区 + 右侧压缩包规范 */}
+              {/* 技能内容区：添加/复制技能可上传压缩包或在线编辑；
+                  编辑/查看技能时仅可查看 skill.md 内容（不可编辑、不可重新上传），更新统一通过「版本管理」 */}
               <div style={{ gridColumn: '1 / -1', marginTop: -4 }}>
-                {form.editMode === 'upload' ? (
+                {contentLocked ? (
+                  <div>
+                    {(isEdit || readOnly) && !isSkillhub && (
+                      <div style={{
+                        padding: 10, background: '#F8F9FB', border: '1px solid #EDEFF2',
+                        borderRadius: 6, fontSize: 12, color: '#6B7280', marginBottom: 12,
+                        display: 'flex', alignItems: 'center', gap: 6,
+                      }}>
+                        <Icon name="doc" size={12} color="#9CA3AF" />
+                        当前为只读查看，skill.md 内容不可编辑、文件不可重新上传；如需更新技能请前往「版本管理」添加新版本
+                      </div>
+                    )}
+                    {isSkillhub && (
+                      <div style={{
+                        padding: 10, background: '#FBF1E5', border: '1px solid #F7E3CC',
+                        borderRadius: 6, fontSize: 12, color: '#B87136', marginBottom: 12,
+                        display: 'flex', alignItems: 'center', gap: 6,
+                      }}>
+                        <Icon name="doc" size={12} color="#B87136" />
+                        该技能由 Agenthub 同步，仅可查看技能相关信息，不可编辑
+                      </div>
+                    )}
+                    {form.editMode === 'upload' && (
+                      <div style={{
+                        border: '1px solid #EDEFF2', borderRadius: 4, background: '#FCFCFD',
+                        minHeight: 76, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        flexDirection: 'column', gap: 6, padding: 14, marginBottom: 14,
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <Icon name="doc" size={20} color="#E89E57" />
+                          <span style={{ fontSize: 13, color: '#4B5563' }}>
+                            {form.skillContent && form.skillContent.startsWith('[已上传压缩包]')
+                              ? form.skillContent.replace('[已上传压缩包] ', '')
+                              : '未上传压缩包'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#9CA3AF' }}>skill.md（只读查看）</div>
+                      </div>
+                    )}
+                    <MarkdownEditor
+                      value={lockedSkillMd}
+                      onChange={(v) => set('skillContent', v)}
+                      readOnly
+                    />
+                  </div>
+                ) : form.editMode === 'upload' ? (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, alignItems: 'stretch' }}>
                     <div
-                      onClick={() => { if (!readOnly) document.getElementById('skill-zip-input')?.click(); }}
-                      onDragOver={(e) => { if (!readOnly) e.preventDefault(); }}
+                      onClick={() => document.getElementById('skill-zip-input')?.click()}
+                      onDragOver={(e) => e.preventDefault()}
                       onDrop={(e) => {
-                        if (readOnly) return;
                         e.preventDefault();
                         handleZipFile(e.dataTransfer?.files?.[0]);
                       }}
@@ -1623,9 +1675,9 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
                         border: '1px dashed #E5E7EB', borderRadius: 4, background: '#FCFCFD',
                         minHeight: 150, display: 'flex', flexDirection: 'column',
                         alignItems: 'center', justifyContent: 'center', gap: 8,
-                        cursor: readOnly ? 'default' : 'pointer', textAlign: 'center', padding: 16,
+                        cursor: 'pointer', textAlign: 'center', padding: 16,
                       }}
-                      onMouseEnter={(e) => { if (!readOnly) e.currentTarget.style.borderColor = '#E89E57'; }}
+                      onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#E89E57'; }}
                       onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#E5E7EB'; }}
                     >
                       {form.skillContent && form.skillContent.startsWith('[已上传压缩包]') ? (
@@ -1657,23 +1709,10 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
                     </div>
                   </div>
                 ) : (
-                  <div>
-                    {isSkillhub && (
-                      <div style={{
-                        padding: 10, background: '#FBF1E5', border: '1px solid #F7E3CC',
-                        borderRadius: 6, fontSize: 12, color: '#B87136', marginBottom: 12,
-                        display: 'flex', alignItems: 'center', gap: 6,
-                      }}>
-                        <Icon name="doc" size={12} color="#B87136" />
-                        该技能由 Agenthub 同步，仅可查看技能相关信息，不可编辑
-                      </div>
-                    )}
-                    <MarkdownEditor
-                      value={form.skillContent || ''}
-                      onChange={(v) => set('skillContent', v)}
-                      readOnly={readOnly || isSkillhub}
-                    />
-                  </div>
+                  <MarkdownEditor
+                    value={form.skillContent || ''}
+                    onChange={(v) => set('skillContent', v)}
+                  />
                 )}
               </div>
 

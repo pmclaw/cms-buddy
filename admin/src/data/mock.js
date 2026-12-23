@@ -971,47 +971,49 @@ export const skills = [
   },
 ];
 
-// 技能版本数据：每个技能至少包含一个默认启用的初始版本；部分技能预置多版本用于版本管理演示
+// 技能版本数据：每个技能至少包含一个默认启用的初始版本；版本号按自增长序号 V1、V2、V3 命名
 const SKILL_PRESET_VERSIONS = {
   S001: [
     {
-      id: 'S001-v120', versionNo: 'V1.2.0',
+      id: 'S001-v3', versionNo: 'V3',
       note: '新增资金面与舆情面诊断维度，优化报告结构', creator: '赵明',
-      updateTime: '2026-08-04 10:15', enabled: true, editMode: 'online',
+      createTime: '2026-08-04 10:15', updateTime: '2026-08-04 10:15', enabled: true, editMode: 'online',
       skillContent: '# 技能提示词\n\n请在此编写个股诊断的系统提示词与调用逻辑...\n\n## 调用示例\n\n```\n用户输入：请帮我诊断 600519 贵州茅台\n技能响应：输出基本面、技术面、资金面与舆情面的核心结论\n```',
     },
     {
-      id: 'S001-v110', versionNo: 'V1.1.0',
+      id: 'S001-v2', versionNo: 'V2',
       note: '补充技术面指标解读与风险提示', creator: '赵明',
-      updateTime: '2026-07-18 14:30', enabled: false, editMode: 'online',
+      createTime: '2026-07-18 14:30', updateTime: '2026-07-18 14:30', enabled: false, editMode: 'online',
       skillContent: '# 技能提示词\n\n输出个股基本面与技术面诊断结论...',
     },
     {
-      id: 'S001-v100', versionNo: 'V1.0.0',
+      id: 'S001-v1', versionNo: 'V1',
       note: '初始版本', creator: '赵明',
-      updateTime: '2026-07-01 09:00', enabled: false, editMode: 'upload',
-      skillContent: '[已上传压缩包] 个股诊断_V1.0.0.zip (86.4 KB)',
+      createTime: '2026-07-01 09:00', updateTime: '2026-07-01 09:00', enabled: false, editMode: 'upload',
+      skillContent: '[已上传压缩包] 个股诊断_V1.zip (86.4 KB)',
+      skillMd: '# 个股诊断\n\n请在此编写个股诊断的系统提示词与调用逻辑...\n\n## 调用示例\n\n```\n用户输入：请帮我诊断 600519 贵州茅台\n技能响应：输出基本面、技术面、资金面与舆情面的核心结论\n```',
     },
   ],
   S002: [
     {
-      id: 'S002-v100', versionNo: 'V1.0.0',
+      id: 'S002-v1', versionNo: 'V1',
       note: '初始版本', creator: '王强',
-      updateTime: '2026-08-01 09:42', enabled: true, editMode: 'upload',
-      skillContent: '[已上传压缩包] 盘前小结_V1.0.0.zip (64.2 KB)',
+      createTime: '2026-08-01 09:42', updateTime: '2026-08-01 09:42', enabled: true, editMode: 'upload',
+      skillContent: '[已上传压缩包] 盘前小结_V1.zip (64.2 KB)',
+      skillMd: '# 盘前小结\n\n汇总隔夜外盘、宏观要闻与重点公告，生成盘前小结...\n',
     },
   ],
   S004: [
     {
-      id: 'S004-v210', versionNo: 'V2.1.0',
+      id: 'S004-v2', versionNo: 'V2',
       note: '支持定时任务批量管理与执行记录查看', creator: '江超',
-      updateTime: '2026-08-01 11:30', enabled: true, editMode: 'online',
+      createTime: '2026-08-01 11:30', updateTime: '2026-08-01 11:30', enabled: true, editMode: 'online',
       skillContent: '# 技能提示词\n\n帮助用户创建、查询与管理定时任务...',
     },
     {
-      id: 'S004-v200', versionNo: 'V2.0.0',
+      id: 'S004-v1', versionNo: 'V1',
       note: '新增任务失败自动重试能力', creator: '江超',
-      updateTime: '2026-07-10 16:00', enabled: false, editMode: 'online',
+      createTime: '2026-07-10 16:00', updateTime: '2026-07-10 16:00', enabled: false, editMode: 'online',
       skillContent: '# 技能提示词\n\n创建定时任务并支持失败重试...',
     },
   ],
@@ -1023,11 +1025,11 @@ skills.forEach((s) => {
     s.versions = preset.map((v) => ({ ...v }));
     return;
   }
-  const versionNo = s.version ? String(s.version).toUpperCase() : 'V1.0.0';
+  const ts = s.updateTime || '2026-08-04 10:15';
   s.versions = [{
-    id: `${s.id}-v100`, versionNo,
+    id: `${s.id}-v1`, versionNo: 'V1',
     note: '初始版本', creator: s.creator || '系统管理员',
-    updateTime: s.updateTime || '2026-08-04 10:15', enabled: true,
+    createTime: ts, updateTime: ts, enabled: true,
     editMode: s.editMode || 'online', skillContent: s.skillContent || '',
   }];
 });
