@@ -632,6 +632,7 @@ export function SkillManagement() {
           showQuickQuestions={false}
           showTags={false}
           showGreeting={false}
+          skillVersions={versionsOf(chatbotSkill)}
         />
       )}
 
