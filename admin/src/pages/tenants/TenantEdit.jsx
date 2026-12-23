@@ -157,6 +157,7 @@ export function TenantEdit() {
       // 推荐问设置：客户端首页展示的推荐问数量与推荐方式
       recommendCount: 6,
       recommendMode: 'fixed',
+      recommendLayout: 'bubble',
       recommendQuestions: [],
       hideNavMenus: [],
       status: '已上线',
@@ -180,6 +181,7 @@ export function TenantEdit() {
           // 推荐问设置缺省补全：默认 6 条 + 固定
           recommendCount: t.recommendCount ?? 6,
           recommendMode: t.recommendMode || 'fixed',
+          recommendLayout: t.recommendLayout || 'bubble',
           hideNavMenus: t.hideNavMenus || [],
         });
       }
@@ -252,6 +254,7 @@ export function TenantEdit() {
       ...form,
       recommendCount,
       recommendMode: form.recommendMode || 'fixed',
+      recommendLayout: form.recommendLayout || 'bubble',
     });
     toast.success(isEdit ? '修改成功' : '创建成功');
     navigate('/tenants');
@@ -664,10 +667,27 @@ export function TenantEdit() {
 
             {tab === 'recommend' && (
               <div>
-                {/* 说明 + 新增入口 */}
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, marginBottom: 14 }}>
-                  <div style={{ flex: 1, fontSize: 12, color: '#9CA3AF', lineHeight: 1.8 }}>
-                    推荐问是客户端首页的常见问题气泡：按排序序号从小到大展示，序号相同的以最新添加的在前；「始终推荐」只在推荐方式为随机时生效，这类问题每次都会出现。
+                {/* 布局样式配置 + 新增入口 */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14 }}>
+                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <label htmlFor="recommend-layout" style={{ fontSize: 13, fontWeight: 500, color: '#374151', whiteSpace: 'nowrap' }}>
+                      布局样式
+                    </label>
+                    <select
+                      id="recommend-layout"
+                      className="select"
+                      value={form.recommendLayout || 'bubble'}
+                      onChange={(e) => set('recommendLayout', e.target.value)}
+                      style={{ width: 170 }}
+                    >
+                      <option value="bubble">流式气泡标签</option>
+                      <option value="grid">分类网格卡片</option>
+                    </select>
+                    <span style={{ fontSize: 12, color: '#9CA3AF', lineHeight: 1.7 }}>
+                      {(form.recommendLayout || 'bubble') === 'grid'
+                        ? 'Tab分类切换的卡布局片，偏主题化、专家引导型推荐问题'
+                        : '多行居中混排的气泡式推荐，适合开放发散型推荐问题引导'}
+                    </span>
                   </div>
                   <button
                     type="button"
