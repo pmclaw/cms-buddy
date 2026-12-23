@@ -1074,8 +1074,13 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
                             >复制</span>
                           )}
                           <span
-                            style={{ fontSize: 13, color: '#EF4444', cursor: 'pointer' }}
-                            onClick={() => requestDelete(v)}
+                            title={v.enabled ? '当前启用版本不可删除' : '删除该版本'}
+                            style={{
+                              fontSize: 13,
+                              color: v.enabled ? '#C9CDD4' : '#EF4444',
+                              cursor: v.enabled ? 'not-allowed' : 'pointer',
+                            }}
+                            onClick={() => { if (!v.enabled) requestDelete(v); }}
                           >删除</span>
                         </div>
                       </td>
