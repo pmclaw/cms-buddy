@@ -25,6 +25,14 @@ const DEFAULT_BTN_ICONS = {
 
 
 
+// 推荐问默认分类（无历史配置时预置 4 个，推荐问默认不归类，仍归入「全部」）
+const DEFAULT_RECOMMEND_CATEGORIES = [
+  { id: 'rc-chief', name: '问首席' },
+  { id: 'rc-product', name: '问产品' },
+  { id: 'rc-research', name: '问研报' },
+  { id: 'rc-view', name: '问观点' },
+];
+
 const TABS = [
   { key: 'basic', label: '基本信息' },
   { key: 'brand', label: '主题风格' },
@@ -160,7 +168,7 @@ export function TenantEdit() {
       recommendCount: 6,
       recommendMode: 'fixed',
       recommendLayout: 'bubble',
-      recommendCategories: [],
+      recommendCategories: DEFAULT_RECOMMEND_CATEGORIES.map((c) => ({ ...c })),
       recommendQuestions: [],
       hideNavMenus: [],
       status: '已上线',
@@ -185,7 +193,7 @@ export function TenantEdit() {
           recommendCount: t.recommendCount ?? 6,
           recommendMode: t.recommendMode || 'fixed',
           recommendLayout: t.recommendLayout || 'bubble',
-          recommendCategories: t.recommendCategories || [],
+          recommendCategories: Array.isArray(t.recommendCategories) ? t.recommendCategories : DEFAULT_RECOMMEND_CATEGORIES.map((c) => ({ ...c })),
           recommendQuestions: (t.recommendQuestions || []).map((q) => ({ ...q, categoryId: q.categoryId || '', createTime: q.createTime || q.updateTime || '' })),
           hideNavMenus: t.hideNavMenus || [],
         });
