@@ -218,7 +218,7 @@ export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, show
           </div>
 
           {/* 大输入区 */}
-          <div style={{ position: 'relative', padding: '18px 0 46px' }}>
+          <div style={{ position: 'relative', padding: '18px 0 4px' }}>
             <div style={{
               display: 'flex', flexDirection: 'column',
               border: `1px solid ${inputFocused ? '#8B5CF6' : '#BFA6DC'}`,
@@ -362,21 +362,6 @@ export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, show
               </div>
             </div>
 
-            {/* 右下角设置按钮（装饰） */}
-            <button
-              type="button" title="设置"
-              style={{
-                position: 'absolute', right: 2, bottom: -2, width: 36, height: 36, borderRadius: '50%',
-                border: '1px solid #E5E7EB', background: '#fff', cursor: 'pointer',
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.08)', color: '#9CA3AF',
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-            </button>
           </div>
         </div>
       </Modal>
