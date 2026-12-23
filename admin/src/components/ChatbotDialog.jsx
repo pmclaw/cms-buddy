@@ -1,13 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Modal } from './Overlay.jsx';
 import { Icon } from './Common.jsx';
+import mascotImg from '../assets/buddy-mascot.png';
 
 /**
  * 专家助理 Chatbot 交互弹窗
  * 用户点击专家助理名称时弹出，可测试该专家助理的对话效果
  * showQuickQuestions/showTags/showGreeting 用于技能测试等场景隐藏对应区块
  */
-export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, showTags = true, showGreeting = true, skillVersions = null }) {
+export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, showTags = true, showGreeting = true, skillVersions = null, variant = 'default' }) {
   const [messages, setMessages] = useState([]);
   const [selectedVersion, setSelectedVersion] = useState('');
   const [versionMenuOpen, setVersionMenuOpen] = useState(false);
@@ -139,6 +140,248 @@ export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, show
   if (!expert) return null;
 
   const themeColor = '#E89E57';
+
+  // 测试技能：仿 Buddy 对话页布局（居中吉祥物 + 大输入区）
+  if (variant === 'skillTest') {
+    const visible = messages.filter((m, i) => !(i === 0 && m.role === 'assistant' && String(m.content || '').startsWith('您正在测试技能')));
+    const empty = visible.length === 0 && !isTyping;
+    return (
+      <Modal open title={expert.name} onClose={onClose} width="xwide">
+        <div style={{
+          display: 'flex', flexDirection: 'column',
+          height: 'calc(100vh - 210px)', minHeight: 540, maxHeight: 760,
+          background: '#fff',
+        }}>
+          {/* 对话 / 空状态区 */}
+          <div
+            ref={scrollRef}
+            style={{
+              flex: 1, minHeight: 0, overflowY: 'auto',
+              display: 'flex', flexDirection: 'column',
+              alignItems: empty ? 'center' : 'stretch',
+              justifyContent: empty ? 'center' : 'flex-start',
+              padding: empty ? '0 24px' : '8px 24px 0',
+            }}
+          >
+            {empty ? (
+              <div style={{ textAlign: 'center', transform: 'translateY(-12px)' }}>
+                <img
+                  src={mascotImg} alt="" draggable={false}
+                  style={{ height: 190, width: 'auto', display: 'inline-block', userSelect: 'none', marginBottom: 4 }}
+                />
+                <div style={{
+                  fontSize: 30, fontWeight: 700, color: '#111827', letterSpacing: 2,
+                  lineHeight: 1.35, marginBottom: 10,
+                }}>
+                  聚心念之力，成方寸之功
+                </div>
+                <div style={{ fontSize: 13.5, color: '#4B5563', letterSpacing: 0.2 }}>
+                  念头随风而来，算力为你而留，让所有无形的创意，长成看得见的结果。
+                </div>
+              </div>
+            ) : (
+              <div style={{ width: '100%', maxWidth: 780, margin: '0 auto' }}>
+                {visible.map((msg, i) => (
+                  <div key={i} style={{
+                    display: 'flex', marginBottom: 18,
+                    justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
+                  }}>
+                    <div style={{
+                      maxWidth: '78%', padding: '10px 14px', borderRadius: 14,
+                      fontSize: 13.5, lineHeight: 1.75, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                      background: msg.role === 'user' ? '#F1EBFA' : '#F8F9FB',
+                      color: '#1F2937', border: '1px solid',
+                      borderColor: msg.role === 'user' ? '#E3D5F5' : '#EEF0F3',
+                    }}>
+                      {msg.content}
+                    </div>
+                  </div>
+                ))}
+                {isTyping && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '10px 4px' }}>
+                    {[0, 1, 2].map((d) => (
+                      <span key={d} style={{
+                        width: 7, height: 7, borderRadius: '50%', background: '#C4B5D8',
+                        animation: `chatTyping 1.2s ${d * 0.2}s infinite ease-in-out`,
+                      }} />
+                    ))}
+                    <style>{`
+                      @keyframes chatTyping {
+                        0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+                        30% { opacity: 1; transform: translateY(-4px); }
+                      }
+                    `}</style>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 大输入区 */}
+          <div style={{ position: 'relative', padding: '18px 0 46px' }}>
+            <div style={{
+              display: 'flex', flexDirection: 'column',
+              border: `1px solid ${inputFocused ? '#8B5CF6' : '#BFA6DC'}`,
+              borderRadius: 16, background: '#fff', padding: '14px 16px 10px',
+              boxShadow: inputFocused ? '0 0 0 3px rgba(139,92,246,0.08)' : 'none',
+              transition: 'all 0.15s', minHeight: 112,
+            }}>
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="想问 Buddy 什么问题呢"
+                rows={2}
+                style={{
+                  width: '100%', minHeight: 48, maxHeight: 140, padding: 0,
+                  fontSize: 14, lineHeight: 1.6, border: 'none', outline: 'none',
+                  resize: 'none', fontFamily: 'inherit', background: 'transparent', color: '#1F2937',
+                }}
+                onFocus={() => setInputFocused(true)}
+                onBlur={() => setInputFocused(false)}
+              />
+              {/* 底部工具行 */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                {/* 上传附件 */}
+                <button
+                  type="button" title="上传附件"
+                  style={{
+                    width: 30, height: 30, border: 'none', background: 'transparent', padding: 0,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    cursor: 'pointer', color: '#8C93A0',
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21.44 11.05l-8.49 8.49a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.49a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78" />
+                  </svg>
+                </button>
+                <span style={{ width: 1, height: 16, background: '#E5E7EB', flexShrink: 0 }} />
+
+                {/* 技能版本下拉 */}
+                {skillVersions && skillVersions.length > 0 && (
+                  <div ref={versionRef} style={{ position: 'relative', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="skill-version-select"
+                      onClick={() => setVersionMenuOpen((o) => !o)}
+                      style={{
+                        height: 28, padding: '0 8px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4,
+                        border: '1px solid #EEF0F3', borderRadius: 8, background: '#F8F9FB',
+                        color: '#4B5563', cursor: 'pointer', whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span style={{ color: '#9CA3AF' }}>技能版本：</span>
+                      {selectedVersion || '选择版本'}
+                      <span style={{ fontSize: 9, color: '#9CA3AF', marginLeft: 1 }}>▼</span>
+                    </button>
+                    {versionMenuOpen && (
+                      <div
+                        role="listbox"
+                        style={{
+                          position: 'absolute', bottom: '100%', left: 0, marginBottom: 8, zIndex: 30,
+                          minWidth: '100%', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 10,
+                          boxShadow: '0 8px 24px rgba(0,0,0,0.12)', padding: 4, whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {skillVersions.map((v) => {
+                          const active = v.versionNo === selectedVersion;
+                          return (
+                            <div
+                              key={v.id || v.versionNo}
+                              role="option"
+                              aria-selected={active}
+                              onClick={() => { setSelectedVersion(v.versionNo); setVersionMenuOpen(false); }}
+                              style={{
+                                padding: '6px 10px', fontSize: 12, borderRadius: 6, cursor: 'pointer',
+                                color: active ? '#7C3AED' : '#4B5563',
+                                background: active ? '#F3EEFA' : 'transparent',
+                                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+                              }}
+                              onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = '#F8F9FB'; }}
+                              onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                            >
+                              <span>{v.versionNo}{v.enabled ? '（启用）' : ''}</span>
+                              {active && <span style={{ fontSize: 11 }}>✓</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div style={{ flex: 1 }} />
+
+                {/* 清空 */}
+                {visible.length > 0 && (
+                  <button
+                    type="button" onClick={handleClear}
+                    style={{
+                      height: 30, padding: '0 10px', fontSize: 12, border: '1px solid #EEF0F3',
+                      borderRadius: 8, background: '#fff', color: '#6B7280', cursor: 'pointer',
+                    }}
+                  >清空</button>
+                )}
+
+                {/* 模型选择（展示） */}
+                <div style={{
+                  height: 30, padding: '0 8px', display: 'inline-flex', alignItems: 'center', gap: 6,
+                  fontSize: 12.5, color: '#374151', cursor: 'default', whiteSpace: 'nowrap',
+                }}>
+                  <span style={{
+                    width: 18, height: 18, borderRadius: '50%', background: 'linear-gradient(135deg,#5B8CFF,#2F6BFF)',
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="#fff">
+                      <path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7L12 2z" />
+                    </svg>
+                  </span>
+                  DeepSeekV4
+                  <span style={{ fontSize: 9, color: '#9CA3AF' }}>⌄</span>
+                </div>
+
+                {/* 发送 */}
+                <button
+                  type="button" onClick={handleSend}
+                  disabled={!input.trim() || isTyping}
+                  title="发送"
+                  style={{
+                    width: 32, height: 32, borderRadius: 9, border: 'none', padding: 0,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    background: (!input.trim() || isTyping) ? '#F3F4F6' : '#7C3AED',
+                    color: (!input.trim() || isTyping) ? '#C0C4CC' : '#fff',
+                    cursor: (!input.trim() || isTyping) ? 'not-allowed' : 'pointer',
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 19V5M5 12l7-7 7 7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* 右下角设置按钮（装饰） */}
+            <button
+              type="button" title="设置"
+              style={{
+                position: 'absolute', right: 2, bottom: -2, width: 36, height: 36, borderRadius: '50%',
+                border: '1px solid #E5E7EB', background: '#fff', cursor: 'pointer',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)', color: '#9CA3AF',
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal

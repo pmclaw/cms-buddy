@@ -633,6 +633,7 @@ export function SkillManagement() {
           showTags={false}
           showGreeting={false}
           skillVersions={versionsOf(chatbotSkill)}
+          variant="skillTest"
         />
       )}
 
