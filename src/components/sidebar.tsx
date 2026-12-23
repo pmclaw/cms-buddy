@@ -1,16 +1,27 @@
 import * as React from 'react'
-import { Trash2 } from 'lucide-react'
+import {
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  Trash2,
+} from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router'
 
 import CharacterAvatar from '@/components/character-avatar'
 import FigmaIcon from '@/components/figma-icon'
 import { useToast } from '@/components/toast'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { assets, navIcons } from '@/data/assets'
 import {
+  automationHistoryGroups,
   historyChats,
   historyCount,
   sidebarTaskCount,
-  sidebarTasks,
 } from '@/data/chat'
 import { cn } from 'cn'
 
@@ -34,6 +45,10 @@ export default function Sidebar() {
   const navigate = useNavigate()
   const toast = useToast()
   const [chats, setChats] = React.useState(historyChats)
+  const [taskGroups, setTaskGroups] = React.useState(automationHistoryGroups)
+  const [expandedGroups, setExpandedGroups] = React.useState<Set<string>>(
+    () => new Set([automationHistoryGroups[0].id])
+  )
   const remainingHistoryCount = Math.max(
     0,
     historyCount - (historyChats.length - chats.length)
@@ -42,6 +57,38 @@ export default function Sidebar() {
   function deleteHistoryChat(id: string) {
     setChats((items) => items.filter((item) => item.id !== id))
     toast('已删除历史对话')
+  }
+
+  function toggleTaskGroup(id: string) {
+    setExpandedGroups((current) => {
+      const next = new Set(current)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  function deleteAutomationRun(groupId: string, runId: string) {
+    setTaskGroups((groups) =>
+      groups.map((group) =>
+        group.id === groupId
+          ? { ...group, runs: group.runs.filter((run) => run.id !== runId) }
+          : group
+      )
+    )
+    toast('已删除执行记录')
+  }
+
+  function deleteAutomationRuns(groupId: string) {
+    setTaskGroups((groups) =>
+      groups.map((group) =>
+        group.id === groupId ? { ...group, runs: [] } : group
+      )
+    )
+    toast('已删除该自动化任务的全部执行记录')
   }
 
   return (
@@ -153,22 +200,117 @@ export default function Sidebar() {
             <div className="text-ink px-[10px] py-3 text-[14px] leading-[22px] font-medium">
               自动化任务
             </div>
+            <TooltipProvider delayDuration={200}>
+              <div className="flex flex-col">
+                {taskGroups.map((group) => {
+                  const expanded = expandedGroups.has(group.id)
+                  const latestTime = group.runs[0]?.time
+
+                  return (
+                    <div key={group.id}>
+                      <div className="group/automation-header relative rounded-[12px] hover:bg-[rgba(40,50,83,0.04)]">
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-controls={`automation-runs-${group.id}`}
+                          onClick={() => toggleTaskGroup(group.id)}
+                          className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] px-2 py-1.5 text-left"
+                        >
+                          {expanded ? (
+                            <FolderOpen
+                              className="text-ink size-[15px] shrink-0"
+                              strokeWidth={1.7}
+                            />
+                          ) : (
+                            <Folder
+                              className="text-ink size-[15px] shrink-0"
+                              strokeWidth={1.7}
+                            />
+                          )}
+                          <span className="text-ink min-w-0 flex-1 truncate text-[12px] leading-[22px]">
+                            {group.title}
+                          </span>
+                          <ChevronRight
+                            className={cn(
+                              'text-sub size-[13px] shrink-0 transition-transform',
+                              expanded && 'rotate-90'
+                            )}
+                            strokeWidth={1.8}
+                          />
+                          {latestTime ? (
+                            <span className="text-sub shrink-0 text-[12px] leading-[22px] transition-opacity group-hover/automation-header:opacity-0 group-focus-within/automation-header:opacity-0">
+                              {latestTime}
+                            </span>
+                          ) : null}
+                        </button>
+
+                        {group.runs.length > 0 ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={`删除“${group.title}”的全部执行记录`}
+                                onClick={() => deleteAutomationRuns(group.id)}
+                                className="automation-group-delete-button text-sub hover:text-danger focus-visible:text-danger pointer-events-none absolute top-1/2 right-2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md opacity-0 transition-[color,opacity] group-hover/automation-header:pointer-events-auto group-hover/automation-header:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                              >
+                                <Trash2 className="size-[14px]" strokeWidth={1.8} />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">删除执行记录</TooltipContent>
+                          </Tooltip>
+                        ) : null}
+                      </div>
+
+                      {expanded ? (
+                        <div
+                          id={`automation-runs-${group.id}`}
+                          className="flex flex-col"
+                        >
+                          {group.runs.map((run) => (
+                            <div
+                              key={run.id}
+                              className="group/automation-run relative ml-[30px] rounded-[10px] hover:bg-[rgba(40,50,83,0.04)]"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(`/buddy/${run.conversationId}`)
+                                }
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] py-1.5 pr-2 pl-2 text-left"
+                              >
+                                <span className="text-ink min-w-0 flex-1 truncate text-[12px] leading-[22px]">
+                                  {run.title}
+                                </span>
+                                <span className="text-sub shrink-0 text-[12px] leading-[22px] transition-opacity group-hover/automation-run:opacity-0 group-focus-within/automation-run:opacity-0">
+                                  {run.time}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`删除执行记录：${run.title}（${run.time}）`}
+                                title="删除"
+                                onClick={() =>
+                                  deleteAutomationRun(group.id, run.id)
+                                }
+                                className="automation-run-delete-button text-sub hover:text-danger focus-visible:text-danger pointer-events-none absolute top-1/2 right-2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md opacity-0 transition-[color,opacity] group-hover/automation-run:pointer-events-auto group-hover/automation-run:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                              >
+                                <Trash2 className="size-[14px]" strokeWidth={1.8} />
+                              </button>
+                            </div>
+                          ))}
+                          {group.runs.length === 0 ? (
+                            <p className="text-ink/40 py-1.5 pr-2 pl-[30px] text-[12px] leading-[22px]">
+                              暂无执行记录
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  )
+                })}
+              </div>
+            </TooltipProvider>
             <div className="flex flex-col">
-              {sidebarTasks.map((task) => (
-                <button
-                  key={task.id}
-                  type="button"
-                  onClick={() => navigate(`/buddy/${task.conversationId}`)}
-                  className="hover:bg-[rgba(40,50,83,0.04)] flex w-full cursor-pointer items-center gap-2 overflow-hidden rounded-[12px] px-2 py-1.5 text-left"
-                >
-                  <span className="text-ink min-w-0 flex-1 truncate text-[12px] leading-[22px]">
-                    {task.title}
-                  </span>
-                  <span className="text-sub shrink-0 text-[12px] leading-[22px]">
-                    {task.time}
-                  </span>
-                </button>
-              ))}
               <button
                 type="button"
                 onClick={() => toast(`共 ${sidebarTaskCount} 个自动化任务`)}

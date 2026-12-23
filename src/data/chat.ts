@@ -53,13 +53,65 @@ export const historyChats: HistoryItem[] = [
 
 export const historyCount = 23
 
-/** 侧栏「自动化任务」列表，同样打开回答详情页 */
-export const sidebarTasks = [
-  { id: 's1', title: '每日热点资讯', time: '今天', conversationId: 'task-daily-hotspot' },
-  { id: 's2', title: '每日A股新闻速递', time: '昨天', conversationId: 'task-a-share-news' },
-  { id: 's3', title: '自动日报整理', time: '2天前', conversationId: 'task-auto-report' },
-  { id: 's4', title: '每周任务自动总结', time: '5天前', conversationId: 'task-weekly-summary' },
-  { id: 's5', title: '项目自动扫描', time: '6天前', conversationId: 'task-project-scan' },
+export type AutomationHistoryRun = {
+  id: string
+  title: string
+  time: string
+  /** 点击后进入的回答详情页 */
+  conversationId: string
+}
+
+export type AutomationHistoryGroup = {
+  id: string
+  title: string
+  /** 当前自动化任务的全部执行记录，按执行时间倒序 */
+  runs: AutomationHistoryRun[]
+}
+
+/** 侧栏「自动化任务」历史记录，按任务分组；组内每条执行记录都可打开回答详情页 */
+export const automationHistoryGroups: AutomationHistoryGroup[] = [
+  {
+    id: 'daily-hotspot',
+    title: '每日热点资讯',
+    runs: [
+      { id: 'hotspot-1', title: '每日热点资讯', time: '今天', conversationId: 'task-daily-hotspot' },
+      { id: 'hotspot-2', title: '每日热点资讯', time: '昨天', conversationId: 'task-daily-hotspot' },
+      { id: 'hotspot-3', title: '每日热点资讯', time: '3天前', conversationId: 'task-daily-hotspot' },
+    ],
+  },
+  {
+    id: 'a-share-news',
+    title: '每日A股新闻速递',
+    runs: [
+      { id: 'a-share-1', title: '每日A股新闻速递', time: '昨天', conversationId: 'task-a-share-news' },
+      { id: 'a-share-2', title: '每日A股新闻速递', time: '2天前', conversationId: 'task-a-share-news' },
+      { id: 'a-share-3', title: '每日A股新闻速递', time: '4天前', conversationId: 'task-a-share-news' },
+    ],
+  },
+  {
+    id: 'auto-report',
+    title: '自动日报整理',
+    runs: [
+      { id: 'report-1', title: '自动日报整理', time: '2天前', conversationId: 'task-auto-report' },
+      { id: 'report-2', title: '自动日报整理', time: '5天前', conversationId: 'task-auto-report' },
+    ],
+  },
+  {
+    id: 'weekly-summary',
+    title: '每周任务自动总结',
+    runs: [
+      { id: 'weekly-1', title: '每周任务自动总结', time: '5天前', conversationId: 'task-weekly-summary' },
+      { id: 'weekly-2', title: '每周任务自动总结', time: '12天前', conversationId: 'task-weekly-summary' },
+    ],
+  },
+  {
+    id: 'project-scan',
+    title: '项目自动扫描',
+    runs: [
+      { id: 'scan-1', title: '项目自动扫描', time: '6天前', conversationId: 'task-project-scan' },
+      { id: 'scan-2', title: '项目自动扫描', time: '9天前', conversationId: 'task-project-scan' },
+    ],
+  },
 ]
 
 export const sidebarTaskCount = 4
