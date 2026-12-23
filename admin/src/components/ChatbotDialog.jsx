@@ -7,8 +7,12 @@ import { Icon } from './Common.jsx';
  * 用户点击专家助理名称时弹出，可测试该专家助理的对话效果
  * showQuickQuestions/showTags/showGreeting 用于技能测试等场景隐藏对应区块
  */
-export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, showTags = true, showGreeting = true }) {
+export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, showTags = true, showGreeting = true, skillVersions = null }) {
   const [messages, setMessages] = useState([]);
+  const [selectedVersion, setSelectedVersion] = useState('');
+  const [versionMenuOpen, setVersionMenuOpen] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
+  const versionRef = useRef(null);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef(null);
@@ -39,6 +43,26 @@ export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, show
   useEffect(() => {
     if (inputRef.current) inputRef.current.focus();
   }, []);
+
+  // 测试技能版本：默认选中当前启用版本
+  useEffect(() => {
+    if (skillVersions && skillVersions.length > 0) {
+      const enabled = skillVersions.find((v) => v.enabled) || skillVersions[0];
+      setSelectedVersion(enabled.versionNo);
+    } else {
+      setSelectedVersion('');
+    }
+  }, [skillVersions]);
+
+  // 点击外部关闭版本下拉
+  useEffect(() => {
+    if (!versionMenuOpen) return;
+    const onDocClick = (e) => {
+      if (versionRef.current && !versionRef.current.contains(e.target)) setVersionMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [versionMenuOpen]);
 
   const generateReply = (userMsg) => {
     // 基于 expert 的 instruction / systemPrompt 生成模拟回复
@@ -259,7 +283,83 @@ export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, show
         <div style={{
           display: 'flex', gap: 10, marginTop: 12, alignItems: 'flex-end',
         }}>
-          <div style={{ flex: 1, position: 'relative' }}>
+          <div style={{
+            flex: 1, display: 'flex', alignItems: 'flex-end', gap: 0,
+            border: `1px solid ${inputFocused ? themeColor : '#E5E7EB'}`,
+            borderRadius: 10, background: '#fff', minHeight: 42, padding: '0 10px 0 0',
+            transition: 'border-color 0.15s',
+          }}>
+            {/* 上传附件 */}
+            <button
+              type="button"
+              title="上传附件"
+              style={{
+                width: 38, height: 40, flexShrink: 0, border: 'none', background: 'transparent',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', color: '#9CA3AF', padding: 0,
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21.44 11.05l-8.49 8.49a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.49a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78" />
+              </svg>
+            </button>
+            {/* 竖线分隔 */}
+            <span style={{ width: 1, height: 18, background: '#E5E7EB', flexShrink: 0, margin: '0 8px 11px 0' }} />
+
+            {/* 技能版本下拉（仅测试技能场景） */}
+            {skillVersions && skillVersions.length > 0 && (
+              <div ref={versionRef} style={{ position: 'relative', flexShrink: 0, margin: '0 6px 6px 0' }}>
+                <button
+                  type="button"
+                  className="skill-version-select"
+                  onClick={() => setVersionMenuOpen((o) => !o)}
+                  style={{
+                    height: 30, padding: '0 8px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4,
+                    border: '1px solid #E5E7EB', borderRadius: 7, background: '#F8F9FB',
+                    color: '#4B5563', cursor: 'pointer', whiteSpace: 'nowrap',
+                  }}
+                >
+                  <span style={{ color: '#9CA3AF' }}>技能版本：</span>
+                  {selectedVersion || '选择版本'}
+                  <span style={{ fontSize: 9, color: '#9CA3AF', marginLeft: 1 }}>▼</span>
+                </button>
+                {versionMenuOpen && (
+                  <div
+                    role="listbox"
+                    style={{
+                      position: 'absolute', bottom: '100%', left: 0, marginBottom: 6, zIndex: 30,
+                      minWidth: '100%', background: '#fff', border: '1px solid #E5E7EB', borderRadius: 8,
+                      boxShadow: '0 6px 18px rgba(0,0,0,0.12)', padding: 4, whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {skillVersions.map((v) => {
+                      const active = v.versionNo === selectedVersion;
+                      return (
+                        <div
+                          key={v.id || v.versionNo}
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => { setSelectedVersion(v.versionNo); setVersionMenuOpen(false); }}
+                          style={{
+                            padding: '6px 10px', fontSize: 12, borderRadius: 5, cursor: 'pointer',
+                            color: active ? themeColor : '#4B5563',
+                            background: active ? '#FBF1E5' : 'transparent',
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+                          }}
+                          onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = '#F8F9FB'; }}
+                          onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                        >
+                          <span>{v.versionNo}{v.enabled ? '（启用）' : ''}</span>
+                          {active && <span style={{ fontSize: 11 }}>✓</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 文本输入 */}
             <textarea
               ref={inputRef}
               value={input}
@@ -268,14 +368,12 @@ export function ChatbotDialog({ expert, onClose, showQuickQuestions = true, show
               placeholder={`和 ${expert.nickname || expert.name} 对话，按 Enter 发送，Shift+Enter 换行`}
               rows={1}
               style={{
-                width: '100%', minHeight: 42, maxHeight: 120, padding: '10px 14px',
-                paddingRight: 40, fontSize: 13, lineHeight: 1.5,
-                border: '1px solid #E5E7EB', borderRadius: 10, outline: 'none',
-                resize: 'none', fontFamily: 'inherit',
-                transition: 'border-color 0.15s',
+                flex: 1, minWidth: 80, minHeight: 40, maxHeight: 120, padding: '10px 4px',
+                fontSize: 13, lineHeight: 1.5, border: 'none', outline: 'none',
+                resize: 'none', fontFamily: 'inherit', background: 'transparent',
               }}
-              onFocus={(e) => { e.target.style.borderColor = themeColor; }}
-              onBlur={(e) => { e.target.style.borderColor = '#E5E7EB'; }}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
             />
           </div>
           <button
