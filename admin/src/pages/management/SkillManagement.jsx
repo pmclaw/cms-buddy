@@ -1095,9 +1095,7 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
             {/* 表单内容区标题：添加新版本（自动生成的版本号）+ 右侧「返回版本列表」 */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ fontSize: 15, fontWeight: 600, color: '#1F2937' }}>
-                {copySource
-                  ? `复制版本（${nextVersionNo(versions)}）`
-                  : `添加新版本（${nextVersionNo(versions)}）`}
+                {`添加新版本（${nextVersionNo(versions)}）`}
               </div>
               <button className="btn btn-default" style={{ height: 30, padding: '0 12px', fontSize: 13 }} onClick={backToList}>
                 返回版本列表
