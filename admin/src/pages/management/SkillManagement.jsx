@@ -1278,7 +1278,6 @@ function SkillPackagePreview({ fileName, skillMd }) {
         padding: 16,
       }}>
         <span style={{ fontSize: 14, color: '#6B7280', wordBreak: 'break-all' }}>{fileName}</span>
-        <span style={{ fontSize: 15, color: '#9CA3AF', lineHeight: 1 }}>×</span>
       </div>
 
       {/* 压缩包目录树 */}
