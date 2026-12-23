@@ -1002,16 +1002,10 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
     <>
       <Modal
         open
-        title={view === 'list' ? skill.name : (copySource ? `复制版本 ${copySource.versionNo}` : '添加新版本')}
+        title={skill.name}
         onClose={onClose}
         width={920}
         footer={footer}
-        headerExtra={view === 'form' ? (
-          <span
-            onClick={backToList}
-            style={{ fontSize: 13, color: '#6B7280', cursor: 'pointer', marginRight: 4 }}
-          >返回</span>
-        ) : null}
       >
         {view === 'list' ? (
           <div>
@@ -1098,6 +1092,17 @@ function SkillVersionDialog({ skill, onClose, onUpdate }) {
           </div>
         ) : (
           <div>
+            {/* 表单内容区标题：添加新版本（自动生成的版本号）+ 右侧「返回版本列表」 */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#1F2937' }}>
+                {copySource
+                  ? `复制版本（${nextVersionNo(versions)}）`
+                  : `添加新版本（${nextVersionNo(versions)}）`}
+              </div>
+              <button className="btn btn-default" style={{ height: 30, padding: '0 12px', fontSize: 13 }} onClick={backToList}>
+                返回版本列表
+              </button>
+            </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <Field label="版本说明">
                 <CounterTextarea
