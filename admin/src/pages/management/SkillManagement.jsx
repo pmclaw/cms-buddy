@@ -1613,7 +1613,7 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
                   ))}
                   {!isNewSkill && (
                     <span style={{ marginLeft: 'auto', fontSize: 13, color: '#9CA3AF', whiteSpace: 'nowrap' }}>
-                      {currentEnabledVersion}
+                      当前启用版本：{currentEnabledVersion}
                     </span>
                   )}
                 </div>
@@ -1624,16 +1624,6 @@ function SkillEditDialog({ initial, isPlatform, onClose, onSubmit, readOnly }) {
               <div style={{ gridColumn: '1 / -1', marginTop: -4 }}>
                 {contentLocked ? (
                   <div>
-                    {(isEdit || readOnly) && !isSkillhub && (
-                      <div style={{
-                        padding: 10, background: '#F8F9FB', border: '1px solid #EDEFF2',
-                        borderRadius: 6, fontSize: 12, color: '#6B7280', marginBottom: 12,
-                        display: 'flex', alignItems: 'center', gap: 6,
-                      }}>
-                        <Icon name="doc" size={12} color="#9CA3AF" />
-                        当前为只读查看，skill.md 内容不可编辑、文件不可重新上传；如需更新技能请前往「版本管理」添加新版本
-                      </div>
-                    )}
                     {isSkillhub && (
                       <div style={{
                         padding: 10, background: '#FBF1E5', border: '1px solid #F7E3CC',
